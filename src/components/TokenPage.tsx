@@ -1,9 +1,17 @@
-import { useState } from 'react';
-import { ArrowLeft, Check, Copy, Globe, Send, ShieldCheck } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useConnection } from '@solana/wallet-adapter-react';
+import { ArrowLeft, Check, Copy, ExternalLink, Globe, Loader2, Send, ShieldCheck } from 'lucide-react';
 import type { LaunchToken } from '../data/tokens';
+import {
+  fetchTokenDetails,
+  isValidSolanaAddress,
+  type OnChainTokenDetails,
+} from '../lib/solanaFetch';
+import type { SolanaCluster } from '../main';
 
 interface TokenPageProps {
   token: LaunchToken;
+  cluster: SolanaCluster;
   walletConnected: boolean;
   onConnect: () => void;
   onBackToExplore: () => void;
@@ -70,19 +78,14 @@ const CANDLE_SERIES: Record<'1m' | '5m' | '15m' | '1H', Candle[]> = {
   ],
 };
 
-const RECENT_TRADES = [
-  { wallet: 'PQ8f...2kLm', side: 'BUY', sol: '1.50', tokens: '312,400', age: '12s ago' },
-  { wallet: 'PQ4a...9nRx', side: 'BUY', sol: '0.45', tokens: '94,120', age: '41s ago' },
-  { wallet: 'PQ1c...7vZp', side: 'SELL', sol: '0.80', tokens: '168,900', age: '2m ago' },
-  { wallet: 'PQ6t...3wQa', side: 'BUY', sol: '3.20', tokens: '672,150', age: '4m ago' },
-];
-
 export function TokenPage({
   token,
+  cluster,
   walletConnected,
   onConnect,
   onBackToExplore,
 }: TokenPageProps) {
+  const { connection } = useConnection();
   const [timeframe, setTimeframe] = useState<'1m' | '5m' | '15m' | '1H'>('1m');
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const [side, setSide] = useState<'buy' | 'sell'>('buy');
@@ -91,9 +94,49 @@ export function TokenPage({
   const [copiedMint, setCopiedMint] = useState(false);
   const [lastOrder, setLastOrder] = useState<string | null>(null);
 
+  const [onChain, setOnChain] = useState<OnChainTokenDetails | null>(null);
+  const [loadingChain, setLoadingChain] = useState(false);
+  const [chainError, setChainError] = useState<string | null>(null);
+
+  const mintTarget = token.fullMint || token.id;
+  const hasRealMint = isValidSolanaAddress(mintTarget);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!hasRealMint) {
+      setOnChain(null);
+      setChainError(null);
+      return;
+    }
+
+    setLoadingChain(true);
+    setChainError(null);
+    fetchTokenDetails(connection, mintTarget)
+      .then((details) => {
+        if (!cancelled) setOnChain(details);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setChainError(err instanceof Error ? err.message : 'Failed to fetch mint from RPC');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingChain(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [connection, mintTarget, hasRealMint]);
+
+  const displayName = onChain?.name || token.name;
+  const displayTicker = onChain?.symbol || token.ticker;
+  const displayScheme = onChain?.pqScheme || token.scheme;
+  const displayTargetSol = onChain?.graduationSol || token.targetSol;
+
   const candles = CANDLE_SERIES[timeframe];
   const activeCandle = hoveredIdx !== null ? candles[hoveredIdx] : candles[candles.length - 1];
-  const pct = Math.min(100, Math.round((raisedSol / token.targetSol) * 100));
+  const pct = Math.min(100, Math.round((raisedSol / displayTargetSol) * 100));
   const numericAmt = Math.max(0, Number(amount) || 0);
   const estTokens = Math.round(numericAmt * 208_400);
 
@@ -118,7 +161,7 @@ export function TokenPage({
   const lastPriceY = yForPrice(lastPrice);
 
   const handleCopyMint = () => {
-    navigator.clipboard?.writeText(token.mint);
+    navigator.clipboard?.writeText(mintTarget);
     setCopiedMint(true);
     setTimeout(() => setCopiedMint(false), 1600);
   };
@@ -131,13 +174,18 @@ export function TokenPage({
     }
     if (numericAmt <= 0) return;
     if (side === 'buy') {
-      setRaisedSol((prev) => Math.min(token.targetSol, Number((prev + numericAmt).toFixed(2))));
-      setLastOrder(`Bought ~${estTokens.toLocaleString()} ${token.ticker} for ${numericAmt} SOL (ML-DSA signed)`);
+      setRaisedSol((prev) => Math.min(displayTargetSol, Number((prev + numericAmt).toFixed(2))));
+      setLastOrder(`Bought ~${estTokens.toLocaleString()} ${displayTicker} for ${numericAmt} SOL`);
     } else {
       setRaisedSol((prev) => Math.max(0, Number((prev - numericAmt).toFixed(2))));
-      setLastOrder(`Sold ~${estTokens.toLocaleString()} ${token.ticker} for ${numericAmt} SOL (ML-DSA signed)`);
+      setLastOrder(`Sold ~${estTokens.toLocaleString()} ${displayTicker} for ${numericAmt} SOL`);
     }
   };
+
+  const activeCluster = token.cluster || cluster;
+  const explorerMintUrl = hasRealMint
+    ? `https://explorer.solana.com/address/${mintTarget}${activeCluster === 'devnet' ? '?cluster=devnet' : ''}`
+    : null;
 
   return (
     <div className="relative z-10 mx-auto w-full max-w-6xl space-y-4">
@@ -154,19 +202,23 @@ export function TokenPage({
           </button>
 
           <div
-            className="h-12 w-12 shrink-0 rounded-xl flex items-center justify-center font-mono text-xs font-bold shadow-sm"
+            className="h-12 w-12 shrink-0 rounded-xl flex items-center justify-center font-mono text-xs font-bold shadow-sm overflow-hidden"
             style={{ backgroundColor: token.accentBg, color: token.accentFg }}
           >
-            {token.initials}
+            {token.imageDataUrl ? (
+              <img src={token.imageDataUrl} alt="" className="h-full w-full object-cover" />
+            ) : (
+              displayTicker.replace(/^\$/, '').slice(0, 4)
+            )}
           </div>
 
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[var(--ink)]">
-                {token.name}
+                {displayName}
               </h1>
               <span className="font-mono text-sm font-semibold text-[#0047FF]">
-                {token.ticker}
+                {displayTicker}
               </span>
               <span
                 className={`rounded-lg px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
@@ -177,6 +229,11 @@ export function TokenPage({
               >
                 {pct >= 100 ? 'graduated' : 'bonding'}
               </span>
+              {loadingChain && (
+                <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--muted)]">
+                  <Loader2 className="h-3 w-3 animate-spin" /> syncing RPC
+                </span>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs text-[var(--muted)]">
@@ -185,14 +242,27 @@ export function TokenPage({
                 onClick={handleCopyMint}
                 className="inline-flex items-center gap-1 py-1 transition-transform duration-150 hover:scale-105 hover:text-black cursor-pointer"
               >
-                {token.mint}
+                {hasRealMint ? `${mintTarget.slice(0, 6)}...${mintTarget.slice(-4)}` : token.mint}
                 {copiedMint ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3" />}
               </button>
               <span>•</span>
               <span className="inline-flex items-center gap-1 text-black/75">
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" />
-                {token.scheme}
+                {displayScheme}
               </span>
+              {explorerMintUrl && (
+                <>
+                  <span>•</span>
+                  <a
+                    href={explorerMintUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-[#0047FF] hover:underline"
+                  >
+                    Explorer <ExternalLink className="h-3 w-3" />
+                  </a>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -234,15 +304,21 @@ export function TokenPage({
         </div>
       </div>
 
+      {chainError && (
+        <div className="rounded-xl border border-amber-600/30 bg-amber-500/10 px-4 py-2.5 font-mono text-xs text-amber-900">
+          RPC lookup note ({activeCluster}): {chainError}
+        </div>
+      )}
+
       {/* Main 2-Column Workspace */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* Left: Candlestick Chart + Trades */}
+        {/* Left: Candlestick Chart + On-Chain Transactions */}
         <div className="lg:col-span-8 space-y-4">
           <div className="rounded-2xl border border-black/10 bg-[#ECEAE3]/85 p-4 backdrop-blur-md space-y-3">
             {/* OHLC + Timeframe Bar */}
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 pb-2.5">
               <div className="flex flex-wrap items-center gap-3 font-mono text-[11px]">
-                <span className="font-bold text-[var(--ink)]">{token.ticker}/SOL</span>
+                <span className="font-bold text-[var(--ink)]">{displayTicker}/SOL</span>
                 <span className="text-[var(--muted)]">
                   O <strong className="text-[var(--ink)]">{activeCandle.o.toFixed(6)}</strong>
                 </span>
@@ -288,7 +364,6 @@ export function TokenPage({
                 className="w-full h-64 sm:h-72 select-none"
                 onMouseLeave={() => setHoveredIdx(null)}
               >
-                {/* Horizontal grid + right Y-axis labels */}
                 {[0, 0.25, 0.5, 0.75, 1].map((frac) => {
                   const p = minLow + frac * range;
                   const y = yForPrice(p);
@@ -315,7 +390,6 @@ export function TokenPage({
                   );
                 })}
 
-                {/* Current price dashed line */}
                 <line
                   x1={padL}
                   y1={lastPriceY}
@@ -345,7 +419,6 @@ export function TokenPage({
                   {lastPrice.toFixed(6)}
                 </text>
 
-                {/* Candles + Volume bars */}
                 {candles.map((c, i) => {
                   const cx = padL + i * stepX + stepX / 2;
                   const isUp = c.c >= c.o;
@@ -376,9 +449,7 @@ export function TokenPage({
                           strokeDasharray="3 3"
                         />
                       )}
-                      {/* Wick */}
                       <line x1={cx} y1={yHigh} x2={cx} y2={yLow} stroke={color} strokeWidth="1.5" />
-                      {/* Body */}
                       <rect
                         x={cx - candleW / 2}
                         y={bodyTop}
@@ -387,7 +458,6 @@ export function TokenPage({
                         rx="1.5"
                         fill={color}
                       />
-                      {/* Volume bar */}
                       <rect
                         x={cx - candleW / 2}
                         y={volY}
@@ -397,7 +467,6 @@ export function TokenPage({
                         fill={color}
                         fillOpacity="0.28"
                       />
-                      {/* Time label every 3rd candle */}
                       {i % 3 === 0 && (
                         <text
                           x={cx}
@@ -410,7 +479,6 @@ export function TokenPage({
                           {c.t}
                         </text>
                       )}
-                      {/* Invisible wider hover target */}
                       <rect
                         x={cx - stepX / 2}
                         y={0}
@@ -429,34 +497,45 @@ export function TokenPage({
             </p>
           </div>
 
-          {/* Recent Trades */}
+          {/* Real On-Chain Transactions */}
           <div className="rounded-2xl border border-black/10 bg-[#ECEAE3]/85 p-4 backdrop-blur-md space-y-2.5">
             <div className="flex items-center justify-between font-mono text-xs">
-              <span className="font-semibold text-[var(--ink)]">RECENT TRADES</span>
-              <span className="text-[var(--muted)]">{token.holders} holders</span>
+              <span className="font-semibold text-[var(--ink)]">
+                ON-CHAIN ACTIVITY ({activeCluster})
+              </span>
+              <span className="text-[var(--muted)]">
+                {onChain ? `${onChain.recentTxs.length} recent txs` : 'waiting for RPC'}
+              </span>
             </div>
 
             <div className="divide-y divide-black/10 border-t border-black/10 font-mono text-xs">
-              {RECENT_TRADES.map((t, idx) => (
-                <div key={idx} className="py-2 flex items-center justify-between gap-2">
-                  <span className="text-black/70">{t.wallet}</span>
-                  <span
-                    className={`font-semibold ${
-                      t.side === 'BUY' ? 'text-emerald-700' : 'text-rose-700'
-                    }`}
-                  >
-                    {t.side}
-                  </span>
-                  <span className="text-[var(--ink)]">{t.sol} SOL</span>
-                  <span className="hidden sm:inline text-[var(--muted)]">{t.tokens}</span>
-                  <span className="text-[var(--muted)]">{t.age}</span>
-                </div>
-              ))}
+              {loadingChain ? (
+                <div className="py-3 text-[var(--muted)]">Fetching transactions from Solana...</div>
+              ) : !onChain || onChain.recentTxs.length === 0 ? (
+                <div className="py-3 text-[var(--muted)]">No on-chain transactions found for this mint.</div>
+              ) : (
+                onChain.recentTxs.map((tx) => (
+                  <div key={tx.signature} className="py-2 flex items-center justify-between gap-2">
+                    <a
+                      href={`https://explorer.solana.com/tx/${tx.signature}${activeCluster === 'devnet' ? '?cluster=devnet' : ''}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[#0047FF] hover:underline truncate max-w-[200px] sm:max-w-xs"
+                    >
+                      {tx.signature.slice(0, 10)}...{tx.signature.slice(-8)}
+                    </a>
+                    <span className="text-[var(--muted)]">slot {tx.slot}</span>
+                    <span className={tx.err ? 'text-rose-700' : 'text-emerald-700 font-semibold'}>
+                      {tx.err ? 'FAILED' : 'CONFIRMED'}
+                    </span>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </div>
 
-        {/* Right: Swap + Bonding Curve Progress */}
+        {/* Right: Swap + On-Chain Mint Specs */}
         <div className="lg:col-span-4 space-y-4">
           <form
             onSubmit={handleTrade}
@@ -515,12 +594,12 @@ export function TokenPage({
               <div className="flex items-center justify-between">
                 <span className="text-[var(--muted)]">Est. Output</span>
                 <span className="font-semibold text-[var(--ink)]">
-                  {estTokens.toLocaleString()} {token.ticker}
+                  {estTokens.toLocaleString()} {displayTicker}
                 </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-[var(--muted)]">Auth</span>
-                <span className="text-emerald-700 font-medium">{token.scheme}</span>
+                <span className="text-emerald-700 font-medium">{displayScheme}</span>
               </div>
             </div>
 
@@ -529,7 +608,7 @@ export function TokenPage({
               className="w-full rounded-full bg-[#111214] py-3.5 text-sm font-semibold text-[#F5F4F0] transition-transform duration-200 hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
             >
               {walletConnected
-                ? `${side === 'buy' ? 'Buy' : 'Sell'} ${token.ticker}`
+                ? `${side === 'buy' ? 'Buy' : 'Sell'} ${displayTicker}`
                 : 'Connect Wallet to Trade'}
             </button>
 
@@ -540,10 +619,12 @@ export function TokenPage({
             )}
           </form>
 
-          {/* Bonding Curve Progress Card */}
+          {/* Bonding Curve + On-Chain Mint Specs */}
           <div className="rounded-2xl border border-black/10 bg-[#ECEAE3]/85 p-4 font-mono text-xs space-y-3">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-[var(--ink)]">BONDING PROGRESS</span>
+              <span className="font-semibold text-[var(--ink)]">
+                {onChain ? 'ON-CHAIN MINT SPECS' : 'BONDING PROGRESS'}
+              </span>
               <span className="font-bold text-[#0047FF]">{pct}%</span>
             </div>
             <div className="h-2.5 w-full overflow-hidden rounded-full bg-black/10">
@@ -556,16 +637,30 @@ export function TokenPage({
               <div className="flex justify-between">
                 <span className="text-[var(--muted)]">Reserve</span>
                 <span className="font-semibold text-[var(--ink)]">
-                  {raisedSol.toFixed(1)} / {token.targetSol} SOL
+                  {raisedSol.toFixed(1)} / {displayTargetSol} SOL
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[var(--muted)]">Market Cap</span>
-                <span className="font-semibold text-[var(--ink)]">{token.mcapUsd}</span>
+                <span className="text-[var(--muted)]">Total Supply</span>
+                <span className="font-semibold text-[var(--ink)]">
+                  {onChain ? onChain.supplyFormatted : '1,000,000,000'}
+                </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[var(--muted)]">LP Authority</span>
-                <span className="font-semibold text-emerald-800">Burned at 100%</span>
+                <span className="text-[var(--muted)]">Mint Authority</span>
+                <span className="font-semibold text-emerald-800">
+                  {onChain
+                    ? onChain.mintAuthority
+                      ? `${onChain.mintAuthority.slice(0, 4)}...${onChain.mintAuthority.slice(-4)}`
+                      : 'Revoked (Fixed)'
+                    : 'Revoked'}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[var(--muted)]">Decimals</span>
+                <span className="font-semibold text-[var(--ink)]">
+                  {onChain ? onChain.decimals : 6}
+                </span>
               </div>
             </div>
           </div>

@@ -150,3 +150,31 @@ html.motion [data-reveal] {
     visibility: hidden;
   }
 }
+
+/* Harmonize Solana Wallet Adapter Modal with Porter light theme */
+.wallet-adapter-modal-wrapper {
+  background: #f5f4f0 !important;
+  color: #111214 !important;
+  border: 1px solid rgba(17, 18, 20, 0.14) !important;
+  border-radius: 1.5rem !important;
+  font-family: 'Bricolage Grotesque', sans-serif !important;
+}
+.wallet-adapter-modal-title {
+  color: #111214 !important;
+  font-weight: 700 !important;
+}
+.wallet-adapter-modal-list .wallet-adapter-button {
+  color: #111214 !important;
+  background: #eceae3 !important;
+  border-radius: 0.75rem !important;
+  margin-bottom: 0.5rem !important;
+}
+.wallet-adapter-modal-list .wallet-adapter-button:hover {
+  background: #e3e0d6 !important;
+}
+.wallet-adapter-modal-button-close {
+  background: #eceae3 !important;
+}
+.wallet-adapter-modal-button-close svg {
+  fill: #111214 !important;
+}

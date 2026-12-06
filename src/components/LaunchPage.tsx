@@ -1,5 +1,10 @@
 import { useState } from 'react';
-import { Check, Copy, ImagePlus, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { useConnection, useWallet } from '@solana/wallet-adapter-react';
+import { useWalletModal } from '@solana/wallet-adapter-react-ui';
+import { ArrowUpRight, Check, Copy, ImagePlus, Loader2, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { saveLaunchedToken, type LaunchToken } from '../data/tokens';
+import { launchSplToken2022 } from '../lib/solanaLaunch';
+import type { SolanaCluster } from '../main';
 
 type CurvePreset = 'standard' | 'steep' | 'flat';
 type PqScheme = 'ML-DSA-65' | 'SLH-DSA-128f' | 'Hybrid-Ed25519-MLDSA';
@@ -16,7 +21,17 @@ const PQ_STANDARDS: Record<PqScheme, string> = {
   'Hybrid-Ed25519-MLDSA': 'FIPS 204 + Ed25519',
 };
 
-export function LaunchPage() {
+interface LaunchPageProps {
+  cluster: SolanaCluster;
+  onChangeCluster: (cluster: SolanaCluster) => void;
+  onTokenLaunched: (token: LaunchToken) => void;
+}
+
+export function LaunchPage({ cluster, onChangeCluster, onTokenLaunched }: LaunchPageProps) {
+  const { connection } = useConnection();
+  const wallet = useWallet();
+  const { setVisible } = useWalletModal();
+
   const [name, setName] = useState('Lattice');
   const [ticker, setTicker] = useState('LAT');
   const [description, setDescription] = useState(
@@ -32,7 +47,10 @@ export function LaunchPage() {
   const [preset, setPreset] = useState<CurvePreset>('standard');
   const [pqScheme, setPqScheme] = useState<PqScheme>('ML-DSA-65');
   const [antiSnipe, setAntiSnipe] = useState(true);
-  const [deployedTx, setDeployedTx] = useState<{ address: string; sig: string } | null>(null);
+
+  const [isDeploying, setIsDeploying] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [deployedToken, setDeployedToken] = useState<LaunchToken | null>(null);
   const [copied, setCopied] = useState(false);
 
   const cfg = CURVE_PRESETS[preset];
@@ -53,9 +71,9 @@ export function LaunchPage() {
 
   // Build SVG curve preview points
   const width = 360;
-  const height = 120;
+  const height = 110;
   const padX = 16;
-  const padY = 14;
+  const padY = 12;
   const usableW = width - padX * 2;
   const usableH = height - padY * 2;
   const points: string[] = [];
@@ -66,15 +84,64 @@ export function LaunchPage() {
     points.push(`${x.toFixed(1)},${y.toFixed(1)}`);
   }
 
-  const handleDeploy = (e: React.FormEvent) => {
+  const handleDeploy = async (e: React.FormEvent) => {
     e.preventDefault();
-    const chars = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
-    const rand58 = (len: number) =>
-      Array.from({ length: len }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
-    setDeployedTx({
-      address: `PQ${rand58(30)}port`,
-      sig: `mldsa65_${rand58(24)}`,
-    });
+    setErrorMsg(null);
+
+    if (!wallet.connected || !wallet.publicKey) {
+      setVisible(true);
+      return;
+    }
+
+    setIsDeploying(true);
+    try {
+      const result = await launchSplToken2022(connection, wallet, {
+        name: name.trim() || 'Untitled',
+        symbol: cleanTicker,
+        uri: website.trim() || 'https://porter.launchpad',
+        supply: Number(supply) || 1_000_000_000,
+        decimals: 6,
+        pqScheme,
+        graduationSol: Number(targetSol) || 85,
+        revokeMintAuthority: true,
+      });
+
+      const shortMint = `${result.mintAddress.slice(0, 6)}...${result.mintAddress.slice(-4)}`;
+      const newToken: LaunchToken = {
+        id: result.mintAddress,
+        mint: shortMint,
+        fullMint: result.mintAddress,
+        txSignature: result.signature,
+        cluster,
+        name: name.trim() || 'Untitled',
+        ticker: cleanTicker,
+        initials: (ticker.trim() || 'TKN').toUpperCase().slice(0, 4),
+        accentBg: '#111214',
+        accentFg: '#F5B700',
+        imageDataUrl: imagePreview ?? undefined,
+        description: description.trim() || 'Launched on Porter (SPL Token-2022).',
+        age: 'just now',
+        scheme: pqScheme,
+        raisedSol: 0,
+        targetSol: Number(targetSol) || 85,
+        mcapUsd: '$0.0K',
+        holders: 1,
+        status: 'bonding',
+        links: {
+          web: website.trim() || undefined,
+          x: twitter.trim() || undefined,
+          tg: telegram.trim() || undefined,
+        },
+      };
+
+      saveLaunchedToken(newToken);
+      setDeployedToken(newToken);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Transaction failed or was rejected.';
+      setErrorMsg(msg);
+    } finally {
+      setIsDeploying(false);
+    }
   };
 
   const linksObj: Record<string, string> = {};
@@ -85,10 +152,12 @@ export function LaunchPage() {
   const payloadJson = JSON.stringify(
     {
       protocol: 'porter/pq-v1',
-      network: 'solana-mainnet',
+      standard: 'spl-token-2022',
+      cluster,
       security: {
         scheme: pqScheme,
-        standard: PQ_STANDARDS[pqScheme],
+        nistStandard: PQ_STANDARDS[pqScheme],
+        revokeMintAuthority: true,
       },
       token: {
         name: name.trim() || 'Untitled',
@@ -101,7 +170,6 @@ export function LaunchPage() {
       curve: {
         preset,
         graduationSol: Number(targetSol) || 85,
-        burnLp: true,
       },
       antiSnipe: antiSnipe ? { slots: 12, maxWalletPct: 1.5 } : false,
     },
@@ -115,30 +183,57 @@ export function LaunchPage() {
     setTimeout(() => setCopied(false), 1800);
   };
 
+  const explorerTxUrl = deployedToken?.txSignature
+    ? `https://explorer.solana.com/tx/${deployedToken.txSignature}${cluster === 'devnet' ? '?cluster=devnet' : ''}`
+    : null;
+
   return (
-    <div className="relative z-10 mx-auto w-full max-w-5xl space-y-8">
+    <div className="relative z-10 mx-auto w-full max-w-5xl space-y-6">
       {/* Header */}
-      <div className="text-center space-y-3">
+      <div className="text-center space-y-2">
         <h1
           data-intro
-          className="font-display text-[clamp(2.4rem,6vw,4.5rem)] font-extrabold text-[var(--ink)] tracking-tight leading-[0.96]"
+          className="font-display text-[clamp(2.2rem,5.5vw,4.2rem)] font-extrabold text-[var(--ink)] tracking-tight leading-[0.96]"
         >
           L<span className="halftone-letter">a</span>unch a t<span className="halftone-letter">o</span>ken
         </h1>
 
-        <p data-intro className="mx-auto max-w-lg text-sm sm:text-base text-[var(--muted)]">
-          Deploy onto a deterministic bonding curve signed with {pqScheme} ({PQ_STANDARDS[pqScheme]}).
+        <p data-intro className="mx-auto max-w-lg text-sm text-[var(--muted)]">
+          Zero-contract SPL Token-2022 deployment with embedded {pqScheme} metadata on Solana.
         </p>
       </div>
 
       {/* Main Launch Pad Surface */}
       <div
         data-intro
-        className="grid grid-cols-1 gap-6 lg:grid-cols-12 rounded-3xl border border-black/10 bg-[#ECEAE3]/80 p-5 sm:p-8 backdrop-blur-md shadow-xl shadow-black/5"
+        className="grid grid-cols-1 gap-6 lg:grid-cols-12 rounded-3xl border border-black/10 bg-[#ECEAE3]/85 p-5 sm:p-7 backdrop-blur-md shadow-xl shadow-black/5"
       >
         {/* Left: Token & Curve Form */}
         <form onSubmit={handleDeploy} className="lg:col-span-7 space-y-4">
-          {/* Image + Name/Ticker Row */}
+          {/* Cluster Toggle */}
+          <div className="flex items-center justify-between rounded-xl border border-black/10 bg-[#F5F4F0] px-3.5 py-2">
+            <span className="font-mono text-[11px] uppercase text-[var(--muted)]">
+              Solana Network
+            </span>
+            <div className="flex items-center gap-1">
+              {(['devnet', 'mainnet-beta'] as const).map((net) => (
+                <button
+                  key={net}
+                  type="button"
+                  onClick={() => onChangeCluster(net)}
+                  className={`rounded-lg px-2.5 py-1 font-mono text-[11px] font-semibold uppercase transition cursor-pointer ${
+                    cluster === net
+                      ? 'bg-[#111214] text-[#F5F4F0]'
+                      : 'text-black/60 hover:text-black'
+                  }`}
+                >
+                  {net === 'mainnet-beta' ? 'mainnet' : 'devnet'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Image + Stacked Name/Ticker */}
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
             <div className="shrink-0">
               <span className="block font-mono text-[11px] uppercase text-[var(--muted)] mb-1.5">
@@ -350,19 +445,39 @@ export function LaunchPage() {
             </div>
           </div>
 
+          {errorMsg && (
+            <div className="rounded-xl border border-rose-600/30 bg-rose-500/10 px-3.5 py-2.5 font-mono text-xs text-rose-800">
+              {errorMsg}
+            </div>
+          )}
+
           <button
             type="submit"
-            className="w-full group inline-flex items-center justify-center gap-2.5 rounded-full bg-[#111214] px-7 py-4 text-sm font-semibold text-[#F5F4F0] shadow-lg shadow-black/15 transition-transform duration-200 hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+            disabled={isDeploying}
+            className="w-full group inline-flex items-center justify-center gap-2.5 rounded-full bg-[#111214] px-7 py-4 text-sm font-semibold text-[#F5F4F0] shadow-lg shadow-black/15 transition-transform duration-200 hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60 cursor-pointer"
           >
-            <ShieldCheck className="h-4 w-4" />
-            <span>Deploy {cleanTicker} with {pqScheme}</span>
+            {isDeploying ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>Signing &amp; Confirming on {cluster}...</span>
+              </>
+            ) : wallet.connected ? (
+              <>
+                <ShieldCheck className="h-4 w-4" />
+                <span>Deploy {cleanTicker} on {cluster}</span>
+              </>
+            ) : (
+              <>
+                <ShieldCheck className="h-4 w-4" />
+                <span>Connect Wallet to Deploy {cleanTicker}</span>
+              </>
+            )}
           </button>
         </form>
 
         {/* Right: Token Card + Curve + Spec Preview */}
         <div className="lg:col-span-5 flex flex-col justify-between gap-4 rounded-2xl border border-black/10 bg-[#F5F4F0] p-5">
           <div className="space-y-4">
-            {/* Token Card Preview */}
             <div className="flex items-start gap-3 rounded-xl border border-black/10 bg-[#ECEAE3]/60 p-3.5">
               <div className="h-12 w-12 shrink-0 rounded-xl border border-black/10 bg-[#111214] overflow-hidden flex items-center justify-center font-mono text-xs font-bold text-[#F5B700]">
                 {imagePreview ? (
@@ -392,7 +507,7 @@ export function LaunchPage() {
             </div>
 
             <div className="rounded-xl border border-black/10 bg-[#ECEAE3]/60 p-3">
-              <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-28 overflow-visible" aria-hidden="true">
+              <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-24 overflow-visible" aria-hidden="true">
                 <line x1={padX} y1={padY} x2={padX} y2={height - padY} stroke="rgba(17,18,20,0.16)" strokeWidth="1" />
                 <line x1={padX} y1={height - padY} x2={width - padX} y2={height - padY} stroke="rgba(17,18,20,0.16)" strokeWidth="1" />
                 <polyline points={points.join(' ')} fill="none" stroke="#111214" strokeWidth="2.5" />
@@ -415,25 +530,43 @@ export function LaunchPage() {
               <pre
                 tabIndex={0}
                 aria-label="Launch specification JSON"
-                className="p-3.5 font-mono text-[11px] leading-relaxed text-[#E6E2D8] overflow-x-auto max-h-40"
+                className="p-3.5 font-mono text-[11px] leading-relaxed text-[#E6E2D8] overflow-x-auto max-h-36"
               >
                 <code>{payloadJson}</code>
               </pre>
             </div>
           </div>
 
-          {deployedTx ? (
-            <div className="rounded-xl border border-emerald-600/30 bg-emerald-500/10 p-3.5 font-mono text-xs space-y-1">
+          {deployedToken ? (
+            <div className="rounded-xl border border-emerald-600/30 bg-emerald-500/10 p-3.5 font-mono text-xs space-y-2">
               <div className="flex items-center gap-1.5 font-semibold text-emerald-800">
-                <Sparkles className="h-3.5 w-3.5" /> PQ Launch Payload Signed
+                <Sparkles className="h-3.5 w-3.5" /> Minted on Solana ({cluster})
               </div>
-              <div className="text-black/70 truncate">Mint: {deployedTx.address}</div>
-              <div className="text-black/55 truncate">Sig: {deployedTx.sig}</div>
+              <div className="text-black/75 truncate">Mint: {deployedToken.fullMint}</div>
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => onTokenLaunched(deployedToken)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#111214] px-3 py-1.5 text-[11px] font-semibold text-[#F5F4F0] cursor-pointer"
+                >
+                  Open Token Page <ArrowUpRight className="h-3 w-3" />
+                </button>
+                {explorerTxUrl && (
+                  <a
+                    href={explorerTxUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline text-emerald-900 text-[11px]"
+                  >
+                    View on Explorer ↗
+                  </a>
+                )}
+              </div>
             </div>
           ) : (
             <div className="font-mono text-[11px] text-[var(--muted)] flex items-center justify-between pt-1">
-              <span>0% PRE-MINE</span>
-              <span>AUTO-LP BURN ON GRADUATION</span>
+              <span>SPL TOKEN-2022</span>
+              <span>FIXED SUPPLY (MINT REVOKED)</span>
             </div>
           )}
         </div>

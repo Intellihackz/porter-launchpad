@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
+import { useWallet } from '@solana/wallet-adapter-react';
+import { useWalletModal } from '@solana/wallet-adapter-react-ui';
 import { ShieldCheck } from 'lucide-react';
 import { DocsPage } from './components/DocsPage';
 import { ExplorePage } from './components/ExplorePage';
 import { LaunchPage } from './components/LaunchPage';
 import { TokenPage } from './components/TokenPage';
-import { SAMPLE_LAUNCHES, type LaunchToken } from './data/tokens';
+import { getAllTokens, type LaunchToken } from './data/tokens';
 import { initSmoothScroll, runPageChoreography } from './engine/motion';
+import type { SolanaCluster } from './main';
 
 type Route =
   | { page: 'landing' }
@@ -19,15 +22,27 @@ function parseRoute(pathname: string): Route {
   if (pathname.startsWith('/explore')) return { page: 'explore' };
   if (pathname.startsWith('/docs')) return { page: 'docs' };
   if (pathname.startsWith('/token/')) {
-    return { page: 'token', tokenId: pathname.replace('/token/', '') || 'lattice' };
+    const id = pathname.replace('/token/', '').trim();
+    return id ? { page: 'token', tokenId: id } : { page: 'explore' };
   }
   return { page: 'landing' };
 }
 
-export function App() {
+interface AppProps {
+  cluster: SolanaCluster;
+  onChangeCluster: (cluster: SolanaCluster) => void;
+}
+
+export function App({ cluster, onChangeCluster }: AppProps) {
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.pathname));
-  const [walletAddress, setWalletAddress] = useState<string | null>(null);
+  const [tokens, setTokens] = useState<LaunchToken[]>(() => getAllTokens());
+  const { publicKey, connected, disconnect } = useWallet();
+  const { setVisible } = useWalletModal();
   const mainRef = useRef<HTMLElement>(null);
+
+  const shortAddress = publicKey
+    ? `${publicKey.toBase58().slice(0, 4)}...${publicKey.toBase58().slice(-4)}`
+    : null;
 
   const navigate = (next: Route) => {
     setRoute(next);
@@ -62,17 +77,42 @@ export function App() {
     return revert;
   }, [route.page]);
 
-  const toggleConnect = () => {
-    setWalletAddress((prev) => (prev ? null : 'PQ7a...9xKp'));
+  const handleConnectClick = () => {
+    if (connected) {
+      disconnect();
+    } else {
+      setVisible(true);
+    }
   };
 
   const showConnectBtn =
     route.page === 'explore' || route.page === 'launch' || route.page === 'token';
 
-  const activeToken: LaunchToken =
-    route.page === 'token'
-      ? SAMPLE_LAUNCHES.find((t) => t.id === route.tokenId) ?? SAMPLE_LAUNCHES[0]
-      : SAMPLE_LAUNCHES[0];
+  const activeToken: LaunchToken | null = (() => {
+    if (route.page !== 'token') return null;
+    const found = tokens.find((t) => t.id === route.tokenId || t.fullMint === route.tokenId);
+    if (found) return found;
+    return {
+      id: route.tokenId,
+      mint: `${route.tokenId.slice(0, 6)}...${route.tokenId.slice(-4)}`,
+      fullMint: route.tokenId,
+      cluster,
+      name: 'Loading Mint...',
+      ticker: '$SPL',
+      initials: 'SPL',
+      accentBg: '#111214',
+      accentFg: '#F5B700',
+      description: 'Fetched live from Solana Token-2022.',
+      age: 'on-chain',
+      scheme: 'ML-DSA-65',
+      raisedSol: 0,
+      targetSol: 85,
+      mcapUsd: 'On-Chain',
+      holders: 1,
+      status: 'bonding',
+      links: {},
+    };
+  })();
 
   return (
     <div className="min-h-screen flex flex-col bg-dot-canvas text-[var(--ink)]">
@@ -130,10 +170,11 @@ export function App() {
             {showConnectBtn ? (
               <button
                 type="button"
-                onClick={toggleConnect}
+                onClick={handleConnectClick}
+                title={connected ? 'Click to disconnect wallet' : 'Connect Solana wallet'}
                 className="ml-1 rounded-xl bg-[#111214] px-4 sm:px-5 py-2.5 text-sm font-semibold text-[#F5F4F0] transition-transform duration-200 hover:scale-[1.03] active:scale-95 cursor-pointer font-mono"
               >
-                {walletAddress ?? 'CONNECT'}
+                {shortAddress ?? 'CONNECT'}
               </button>
             ) : (
               <button
@@ -180,19 +221,31 @@ export function App() {
         </svg>
 
         {route.page === 'launch' ? (
-          <LaunchPage />
+          <LaunchPage
+            cluster={cluster}
+            onChangeCluster={onChangeCluster}
+            onTokenLaunched={(token) => {
+              setTokens(getAllTokens());
+              navigate({ page: 'token', tokenId: token.id });
+            }}
+          />
         ) : route.page === 'explore' ? (
           <ExplorePage
+            tokens={tokens}
+            cluster={cluster}
+            onChangeCluster={onChangeCluster}
             onLaunchNew={() => navigate({ page: 'launch' })}
             onSelectToken={(token) => navigate({ page: 'token', tokenId: token.id })}
+            onInspectMint={(mintAddr) => navigate({ page: 'token', tokenId: mintAddr })}
           />
         ) : route.page === 'docs' ? (
           <DocsPage onLaunch={() => navigate({ page: 'launch' })} />
-        ) : route.page === 'token' ? (
+        ) : route.page === 'token' && activeToken ? (
           <TokenPage
             token={activeToken}
-            walletConnected={walletAddress !== null}
-            onConnect={toggleConnect}
+            cluster={cluster}
+            walletConnected={connected}
+            onConnect={() => setVisible(true)}
             onBackToExplore={() => navigate({ page: 'explore' })}
           />
         ) : (
