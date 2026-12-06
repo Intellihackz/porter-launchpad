@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" fill="none">
+  <defs>
+    <pattern id="bg-dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.2" fill="#111214" fill-opacity="0.13" />
+    </pattern>
+    <pattern id="halftone-gold" width="8" height="8" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="1.8" fill="#D97706" />
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="630" fill="#F5F4F0" />
+  <rect width="1200" height="630" fill="url(#bg-dots)" />
+
+  <!-- Top-left halftone cluster -->
+  <path d="M0 30 Q140 70 240 190" stroke="#111214" stroke-opacity="0.2" stroke-width="2.5" />
+  <circle cx="84" cy="146" r="56" fill="url(#halftone-gold)" />
+  <circle cx="196" cy="208" r="44" fill="url(#halftone-gold)" />
+
+  <!-- Brand Lockup -->
+  <rect x="72" y="56" width="44" height="44" rx="11" fill="#F5B700" />
+  <path
+    d="M83 87L94 68L105 87"
+    stroke="#111214"
+    stroke-width="5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <text
+    x="130"
+    y="88"
+    fill="#111214"
+    font-family="Bricolage Grotesque, -apple-system, sans-serif"
+    font-size="30"
+    font-weight="700"
+    letter-spacing="-0.8"
+  >
+    Porter
+  </text>
+
+  <!-- Main Display Headline -->
+  <text
+    x="600"
+    y="290"
+    text-anchor="middle"
+    fill="#111214"
+    font-family="Bricolage Grotesque, -apple-system, sans-serif"
+    font-size="88"
+    font-weight="800"
+    letter-spacing="-3"
+  >
+    A quantum-safe
+  </text>
+  <text
+    x="600"
+    y="386"
+    text-anchor="middle"
+    fill="#111214"
+    font-family="Bricolage Grotesque, -apple-system, sans-serif"
+    font-size="88"
+    font-weight="800"
+    letter-spacing="-3"
+  >
+    way to launch
+  </text>
+
+  <!-- Subcopy -->
+  <text
+    x="600"
+    y="452"
+    text-anchor="middle"
+    fill="#575B62"
+    font-family="Bricolage Grotesque, -apple-system, sans-serif"
+    font-size="24"
+    font-weight="500"
+  >
+    Post-quantum fair launches on Solana secured by ML-DSA-65.
+  </text>
+
+  <!-- Footer Tag -->
+  <text
+    x="600"
+    y="540"
+    text-anchor="middle"
+    fill="#111214"
+    fill-opacity="0.5"
+    font-family="JetBrains Mono, ui-monospace, monospace"
+    font-size="16"
+    letter-spacing="2"
+  >
+    ML-DSA-65 • FIPS 204 • SOLANA • AUTO-LP • 0% PRE-MINE
+  </text>
+</svg>

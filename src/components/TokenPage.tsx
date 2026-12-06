@@ -1,0 +1,576 @@
+import { useState } from 'react';
+import { ArrowLeft, Check, Copy, Globe, Send, ShieldCheck } from 'lucide-react';
+import type { LaunchToken } from '../data/tokens';
+
+interface TokenPageProps {
+  token: LaunchToken;
+  walletConnected: boolean;
+  onConnect: () => void;
+  onBackToExplore: () => void;
+}
+
+interface Candle {
+  t: string;
+  o: number;
+  h: number;
+  l: number;
+  c: number;
+  v: number;
+}
+
+const CANDLE_SERIES: Record<'1m' | '5m' | '15m' | '1H', Candle[]> = {
+  '1m': [
+    { t: '10:15', o: 0.000018, h: 0.000021, l: 0.000017, c: 0.00002, v: 2.1 },
+    { t: '10:16', o: 0.00002, h: 0.000024, l: 0.000019, c: 0.000023, v: 3.4 },
+    { t: '10:17', o: 0.000023, h: 0.000024, l: 0.000021, c: 0.000022, v: 1.8 },
+    { t: '10:18', o: 0.000022, h: 0.000027, l: 0.000021, c: 0.000026, v: 4.5 },
+    { t: '10:19', o: 0.000026, h: 0.000029, l: 0.000025, c: 0.000028, v: 3.9 },
+    { t: '10:20', o: 0.000028, h: 0.00003, l: 0.000024, c: 0.000025, v: 2.7 },
+    { t: '10:21', o: 0.000025, h: 0.000031, l: 0.000025, c: 0.00003, v: 5.2 },
+    { t: '10:22', o: 0.00003, h: 0.000035, l: 0.000029, c: 0.000034, v: 6.1 },
+    { t: '10:23', o: 0.000034, h: 0.000036, l: 0.000031, c: 0.000032, v: 2.9 },
+    { t: '10:24', o: 0.000032, h: 0.000038, l: 0.000032, c: 0.000037, v: 5.8 },
+    { t: '10:25', o: 0.000037, h: 0.000041, l: 0.000036, c: 0.00004, v: 6.7 },
+    { t: '10:26', o: 0.00004, h: 0.000044, l: 0.000038, c: 0.000043, v: 7.4 },
+    { t: '10:27', o: 0.000043, h: 0.000045, l: 0.000039, c: 0.000041, v: 3.3 },
+    { t: '10:28', o: 0.000041, h: 0.000047, l: 0.000041, c: 0.000046, v: 6.9 },
+    { t: '10:29', o: 0.000046, h: 0.000049, l: 0.000044, c: 0.000048, v: 5.4 },
+    { t: '10:30', o: 0.000048, h: 0.000052, l: 0.000047, c: 0.000051, v: 8.1 },
+  ],
+  '5m': [
+    { t: '09:30', o: 0.000012, h: 0.000016, l: 0.000011, c: 0.000015, v: 8.2 },
+    { t: '09:35', o: 0.000015, h: 0.00002, l: 0.000014, c: 0.000019, v: 11.4 },
+    { t: '09:40', o: 0.000019, h: 0.000022, l: 0.000017, c: 0.000018, v: 6.9 },
+    { t: '09:45', o: 0.000018, h: 0.000025, l: 0.000018, c: 0.000024, v: 13.5 },
+    { t: '09:50', o: 0.000024, h: 0.000028, l: 0.000022, c: 0.000027, v: 9.8 },
+    { t: '09:55', o: 0.000027, h: 0.000031, l: 0.000025, c: 0.000029, v: 12.1 },
+    { t: '10:00', o: 0.000029, h: 0.000036, l: 0.000028, c: 0.000035, v: 16.4 },
+    { t: '10:05', o: 0.000035, h: 0.000039, l: 0.000033, c: 0.000034, v: 8.7 },
+    { t: '10:10', o: 0.000034, h: 0.000043, l: 0.000034, c: 0.000042, v: 18.2 },
+    { t: '10:15', o: 0.000042, h: 0.000046, l: 0.000039, c: 0.000044, v: 14.0 },
+    { t: '10:20', o: 0.000044, h: 0.000049, l: 0.000042, c: 0.000047, v: 15.6 },
+    { t: '10:25', o: 0.000047, h: 0.000053, l: 0.000046, c: 0.000051, v: 19.3 },
+  ],
+  '15m': [
+    { t: '08:30', o: 0.000009, h: 0.000014, l: 0.000009, c: 0.000013, v: 18.0 },
+    { t: '08:45', o: 0.000013, h: 0.000019, l: 0.000012, c: 0.000018, v: 24.5 },
+    { t: '09:00', o: 0.000018, h: 0.000024, l: 0.000017, c: 0.000021, v: 19.2 },
+    { t: '09:15', o: 0.000021, h: 0.000029, l: 0.00002, c: 0.000028, v: 31.4 },
+    { t: '09:30', o: 0.000028, h: 0.000035, l: 0.000026, c: 0.000033, v: 27.8 },
+    { t: '09:45', o: 0.000033, h: 0.000042, l: 0.000032, c: 0.00004, v: 35.1 },
+    { t: '10:00', o: 0.00004, h: 0.000048, l: 0.000038, c: 0.000046, v: 41.2 },
+    { t: '10:15', o: 0.000046, h: 0.000053, l: 0.000044, c: 0.000051, v: 38.6 },
+  ],
+  '1H': [
+    { t: '06:00', o: 0.000008, h: 0.000016, l: 0.000008, c: 0.000015, v: 44.0 },
+    { t: '07:00', o: 0.000015, h: 0.000026, l: 0.000014, c: 0.000024, v: 62.5 },
+    { t: '08:00', o: 0.000024, h: 0.000034, l: 0.000021, c: 0.000031, v: 58.1 },
+    { t: '09:00', o: 0.000031, h: 0.000045, l: 0.00003, c: 0.000043, v: 84.3 },
+    { t: '10:00', o: 0.000043, h: 0.000053, l: 0.000041, c: 0.000051, v: 92.7 },
+  ],
+};
+
+const RECENT_TRADES = [
+  { wallet: 'PQ8f...2kLm', side: 'BUY', sol: '1.50', tokens: '312,400', age: '12s ago' },
+  { wallet: 'PQ4a...9nRx', side: 'BUY', sol: '0.45', tokens: '94,120', age: '41s ago' },
+  { wallet: 'PQ1c...7vZp', side: 'SELL', sol: '0.80', tokens: '168,900', age: '2m ago' },
+  { wallet: 'PQ6t...3wQa', side: 'BUY', sol: '3.20', tokens: '672,150', age: '4m ago' },
+];
+
+export function TokenPage({
+  token,
+  walletConnected,
+  onConnect,
+  onBackToExplore,
+}: TokenPageProps) {
+  const [timeframe, setTimeframe] = useState<'1m' | '5m' | '15m' | '1H'>('1m');
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const [side, setSide] = useState<'buy' | 'sell'>('buy');
+  const [amount, setAmount] = useState('0.5');
+  const [raisedSol, setRaisedSol] = useState(token.raisedSol);
+  const [copiedMint, setCopiedMint] = useState(false);
+  const [lastOrder, setLastOrder] = useState<string | null>(null);
+
+  const candles = CANDLE_SERIES[timeframe];
+  const activeCandle = hoveredIdx !== null ? candles[hoveredIdx] : candles[candles.length - 1];
+  const pct = Math.min(100, Math.round((raisedSol / token.targetSol) * 100));
+  const numericAmt = Math.max(0, Number(amount) || 0);
+  const estTokens = Math.round(numericAmt * 208_400);
+
+  // Chart dimensions
+  const chartW = 640;
+  const chartH = 260;
+  const priceH = 195;
+  const padL = 12;
+  const padR = 70;
+  const padT = 14;
+  const usableW = chartW - padL - padR;
+
+  const minLow = Math.min(...candles.map((c) => c.l));
+  const maxHigh = Math.max(...candles.map((c) => c.h));
+  const range = Math.max(0.000001, maxHigh - minLow);
+  const maxVol = Math.max(...candles.map((c) => c.v));
+
+  const yForPrice = (p: number) => padT + (1 - (p - minLow) / range) * (priceH - padT - 10);
+  const stepX = usableW / candles.length;
+  const candleW = Math.max(8, Math.min(24, stepX * 0.58));
+  const lastPrice = candles[candles.length - 1].c;
+  const lastPriceY = yForPrice(lastPrice);
+
+  const handleCopyMint = () => {
+    navigator.clipboard?.writeText(token.mint);
+    setCopiedMint(true);
+    setTimeout(() => setCopiedMint(false), 1600);
+  };
+
+  const handleTrade = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!walletConnected) {
+      onConnect();
+      return;
+    }
+    if (numericAmt <= 0) return;
+    if (side === 'buy') {
+      setRaisedSol((prev) => Math.min(token.targetSol, Number((prev + numericAmt).toFixed(2))));
+      setLastOrder(`Bought ~${estTokens.toLocaleString()} ${token.ticker} for ${numericAmt} SOL (ML-DSA signed)`);
+    } else {
+      setRaisedSol((prev) => Math.max(0, Number((prev - numericAmt).toFixed(2))));
+      setLastOrder(`Sold ~${estTokens.toLocaleString()} ${token.ticker} for ${numericAmt} SOL (ML-DSA signed)`);
+    }
+  };
+
+  return (
+    <div className="relative z-10 mx-auto w-full max-w-6xl space-y-4">
+      {/* Compact Header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onBackToExplore}
+            aria-label="Back to Explore"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-black/10 bg-[#ECEAE3]/85 text-black/70 transition-transform duration-150 hover:-translate-x-0.5 hover:text-black cursor-pointer"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+
+          <div
+            className="h-12 w-12 shrink-0 rounded-xl flex items-center justify-center font-mono text-xs font-bold shadow-sm"
+            style={{ backgroundColor: token.accentBg, color: token.accentFg }}
+          >
+            {token.initials}
+          </div>
+
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[var(--ink)]">
+                {token.name}
+              </h1>
+              <span className="font-mono text-sm font-semibold text-[#0047FF]">
+                {token.ticker}
+              </span>
+              <span
+                className={`rounded-lg px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                  pct >= 100
+                    ? 'bg-emerald-600/15 text-emerald-800'
+                    : 'bg-[#111214] text-[#F5F4F0]'
+                }`}
+              >
+                {pct >= 100 ? 'graduated' : 'bonding'}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs text-[var(--muted)]">
+              <button
+                type="button"
+                onClick={handleCopyMint}
+                className="inline-flex items-center gap-1 py-1 transition-transform duration-150 hover:scale-105 hover:text-black cursor-pointer"
+              >
+                {token.mint}
+                {copiedMint ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3" />}
+              </button>
+              <span>•</span>
+              <span className="inline-flex items-center gap-1 text-black/75">
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" />
+                {token.scheme}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {token.links.web && (
+            <a
+              href={token.links.web}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Token website"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-black/10 bg-[#ECEAE3]/85 text-black/70 hover:text-black"
+            >
+              <Globe className="h-4 w-4" />
+            </a>
+          )}
+          {token.links.x && (
+            <a
+              href={token.links.x}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="X profile"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-black/10 bg-[#ECEAE3]/85 text-black/70 hover:text-black text-xs font-bold"
+            >
+              <span aria-hidden="true">𝕏</span>
+            </a>
+          )}
+          {token.links.tg && (
+            <a
+              href={token.links.tg}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Token Telegram"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-black/10 bg-[#ECEAE3]/85 text-black/70 hover:text-black"
+            >
+              <Send className="h-4 w-4" />
+            </a>
+          )}
+        </div>
+      </div>
+
+      {/* Main 2-Column Workspace */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        {/* Left: Candlestick Chart + Trades */}
+        <div className="lg:col-span-8 space-y-4">
+          <div className="rounded-2xl border border-black/10 bg-[#ECEAE3]/85 p-4 backdrop-blur-md space-y-3">
+            {/* OHLC + Timeframe Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 pb-2.5">
+              <div className="flex flex-wrap items-center gap-3 font-mono text-[11px]">
+                <span className="font-bold text-[var(--ink)]">{token.ticker}/SOL</span>
+                <span className="text-[var(--muted)]">
+                  O <strong className="text-[var(--ink)]">{activeCandle.o.toFixed(6)}</strong>
+                </span>
+                <span className="text-[var(--muted)]">
+                  H <strong className="text-emerald-700">{activeCandle.h.toFixed(6)}</strong>
+                </span>
+                <span className="text-[var(--muted)]">
+                  L <strong className="text-rose-700">{activeCandle.l.toFixed(6)}</strong>
+                </span>
+                <span className="text-[var(--muted)]">
+                  C <strong className="text-[var(--ink)]">{activeCandle.c.toFixed(6)}</strong>
+                </span>
+                <span className="text-[var(--muted)]">
+                  Vol <strong className="text-[#0047FF]">{activeCandle.v.toFixed(1)} SOL</strong>
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1">
+                {(['1m', '5m', '15m', '1H'] as const).map((tf) => (
+                  <button
+                    key={tf}
+                    type="button"
+                    onClick={() => {
+                      setTimeframe(tf);
+                      setHoveredIdx(null);
+                    }}
+                    className={`rounded-lg px-2.5 py-1.5 font-mono text-[11px] font-semibold transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer ${
+                      timeframe === tf
+                        ? 'bg-[#111214] text-[#F5F4F0]'
+                        : 'text-black/60 hover:text-black'
+                    }`}
+                  >
+                    {tf}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Candlestick + Volume SVG */}
+            <div className="rounded-xl border border-black/10 bg-[#F5F4F0] p-2">
+              <svg
+                viewBox={`0 0 ${chartW} ${chartH}`}
+                className="w-full h-64 sm:h-72 select-none"
+                onMouseLeave={() => setHoveredIdx(null)}
+              >
+                {/* Horizontal grid + right Y-axis labels */}
+                {[0, 0.25, 0.5, 0.75, 1].map((frac) => {
+                  const p = minLow + frac * range;
+                  const y = yForPrice(p);
+                  return (
+                    <g key={frac}>
+                      <line
+                        x1={padL}
+                        y1={y}
+                        x2={chartW - padR}
+                        y2={y}
+                        stroke="rgba(17,18,20,0.07)"
+                        strokeWidth="1"
+                      />
+                      <text
+                        x={chartW - padR + 6}
+                        y={y + 3}
+                        fill="#575B62"
+                        fontSize="10"
+                        fontFamily="JetBrains Mono, monospace"
+                      >
+                        {p.toFixed(6)}
+                      </text>
+                    </g>
+                  );
+                })}
+
+                {/* Current price dashed line */}
+                <line
+                  x1={padL}
+                  y1={lastPriceY}
+                  x2={chartW - padR}
+                  y2={lastPriceY}
+                  stroke="#0047FF"
+                  strokeDasharray="3 3"
+                  strokeWidth="1"
+                />
+                <rect
+                  x={chartW - padR + 2}
+                  y={lastPriceY - 9}
+                  width="64"
+                  height="18"
+                  rx="3"
+                  fill="#0047FF"
+                />
+                <text
+                  x={chartW - padR + 34}
+                  y={lastPriceY + 3.5}
+                  textAnchor="middle"
+                  fill="#F5F4F0"
+                  fontSize="10"
+                  fontFamily="JetBrains Mono, monospace"
+                  fontWeight="600"
+                >
+                  {lastPrice.toFixed(6)}
+                </text>
+
+                {/* Candles + Volume bars */}
+                {candles.map((c, i) => {
+                  const cx = padL + i * stepX + stepX / 2;
+                  const isUp = c.c >= c.o;
+                  const color = isUp ? '#059669' : '#DC2626';
+                  const yHigh = yForPrice(c.h);
+                  const yLow = yForPrice(c.l);
+                  const yOpen = yForPrice(c.o);
+                  const yClose = yForPrice(c.c);
+                  const bodyTop = Math.min(yOpen, yClose);
+                  const bodyH = Math.max(2, Math.abs(yOpen - yClose));
+
+                  const volH = (c.v / maxVol) * 42;
+                  const volY = chartH - 18 - volH;
+
+                  return (
+                    <g
+                      key={c.t}
+                      onMouseEnter={() => setHoveredIdx(i)}
+                      className="cursor-crosshair"
+                    >
+                      {hoveredIdx === i && (
+                        <line
+                          x1={cx}
+                          y1={padT}
+                          x2={cx}
+                          y2={chartH - 18}
+                          stroke="rgba(17,18,20,0.22)"
+                          strokeDasharray="3 3"
+                        />
+                      )}
+                      {/* Wick */}
+                      <line x1={cx} y1={yHigh} x2={cx} y2={yLow} stroke={color} strokeWidth="1.5" />
+                      {/* Body */}
+                      <rect
+                        x={cx - candleW / 2}
+                        y={bodyTop}
+                        width={candleW}
+                        height={bodyH}
+                        rx="1.5"
+                        fill={color}
+                      />
+                      {/* Volume bar */}
+                      <rect
+                        x={cx - candleW / 2}
+                        y={volY}
+                        width={candleW}
+                        height={volH}
+                        rx="1"
+                        fill={color}
+                        fillOpacity="0.28"
+                      />
+                      {/* Time label every 3rd candle */}
+                      {i % 3 === 0 && (
+                        <text
+                          x={cx}
+                          y={chartH - 4}
+                          textAnchor="middle"
+                          fill="#575B62"
+                          fontSize="9.5"
+                          fontFamily="JetBrains Mono, monospace"
+                        >
+                          {c.t}
+                        </text>
+                      )}
+                      {/* Invisible wider hover target */}
+                      <rect
+                        x={cx - stepX / 2}
+                        y={0}
+                        width={stepX}
+                        height={chartH}
+                        fill="transparent"
+                      />
+                    </g>
+                  );
+                })}
+              </svg>
+            </div>
+
+            <p className="text-xs sm:text-sm leading-relaxed text-[var(--muted)]">
+              {token.description}
+            </p>
+          </div>
+
+          {/* Recent Trades */}
+          <div className="rounded-2xl border border-black/10 bg-[#ECEAE3]/85 p-4 backdrop-blur-md space-y-2.5">
+            <div className="flex items-center justify-between font-mono text-xs">
+              <span className="font-semibold text-[var(--ink)]">RECENT TRADES</span>
+              <span className="text-[var(--muted)]">{token.holders} holders</span>
+            </div>
+
+            <div className="divide-y divide-black/10 border-t border-black/10 font-mono text-xs">
+              {RECENT_TRADES.map((t, idx) => (
+                <div key={idx} className="py-2 flex items-center justify-between gap-2">
+                  <span className="text-black/70">{t.wallet}</span>
+                  <span
+                    className={`font-semibold ${
+                      t.side === 'BUY' ? 'text-emerald-700' : 'text-rose-700'
+                    }`}
+                  >
+                    {t.side}
+                  </span>
+                  <span className="text-[var(--ink)]">{t.sol} SOL</span>
+                  <span className="hidden sm:inline text-[var(--muted)]">{t.tokens}</span>
+                  <span className="text-[var(--muted)]">{t.age}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Swap + Bonding Curve Progress */}
+        <div className="lg:col-span-4 space-y-4">
+          <form
+            onSubmit={handleTrade}
+            className="rounded-2xl border border-black/10 bg-[#ECEAE3]/85 p-5 backdrop-blur-md space-y-4 shadow-lg shadow-black/5"
+          >
+            <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-black/10 bg-[#F5F4F0] p-1">
+              <button
+                type="button"
+                onClick={() => setSide('buy')}
+                className={`rounded-lg py-2 font-mono text-xs font-semibold uppercase transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer ${
+                  side === 'buy'
+                    ? 'bg-[#111214] text-[#F5F4F0]'
+                    : 'text-black/60 hover:text-black'
+                }`}
+              >
+                Buy
+              </button>
+              <button
+                type="button"
+                onClick={() => setSide('sell')}
+                className={`rounded-lg py-2 font-mono text-xs font-semibold uppercase transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer ${
+                  side === 'sell'
+                    ? 'bg-[#111214] text-[#F5F4F0]'
+                    : 'text-black/60 hover:text-black'
+                }`}
+              >
+                Sell
+              </button>
+            </div>
+
+            <div>
+              <label htmlFor="swap-sol" className="block font-mono text-[11px] uppercase text-[var(--muted)] mb-1.5">
+                Amount (SOL)
+              </label>
+              <input
+                id="swap-sol"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ''))}
+                className="w-full rounded-xl border border-black/12 bg-[#F5F4F0] px-3.5 py-2.5 font-mono text-base font-semibold text-[var(--ink)] outline-none focus:border-[var(--accent)]"
+              />
+              <div className="mt-2 grid grid-cols-4 gap-1.5">
+                {['0.1', '0.5', '1', '5'].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setAmount(preset)}
+                    className="rounded-lg border border-black/10 bg-[#F5F4F0] py-1.5 font-mono text-[11px] text-black/70 hover:text-black cursor-pointer"
+                  >
+                    {preset} SOL
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-black/10 bg-[#F5F4F0] p-3 font-mono text-xs space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[var(--muted)]">Est. Output</span>
+                <span className="font-semibold text-[var(--ink)]">
+                  {estTokens.toLocaleString()} {token.ticker}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[var(--muted)]">Auth</span>
+                <span className="text-emerald-700 font-medium">{token.scheme}</span>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="w-full rounded-full bg-[#111214] py-3.5 text-sm font-semibold text-[#F5F4F0] transition-transform duration-200 hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+            >
+              {walletConnected
+                ? `${side === 'buy' ? 'Buy' : 'Sell'} ${token.ticker}`
+                : 'Connect Wallet to Trade'}
+            </button>
+
+            {lastOrder && (
+              <div className="rounded-xl border border-emerald-600/30 bg-emerald-500/10 p-3 font-mono text-[11px] text-emerald-900">
+                {lastOrder}
+              </div>
+            )}
+          </form>
+
+          {/* Bonding Curve Progress Card */}
+          <div className="rounded-2xl border border-black/10 bg-[#ECEAE3]/85 p-4 font-mono text-xs space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-[var(--ink)]">BONDING PROGRESS</span>
+              <span className="font-bold text-[#0047FF]">{pct}%</span>
+            </div>
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-black/10">
+              <div
+                className={`h-full transition-all ${pct >= 100 ? 'bg-emerald-600' : 'bg-[#0047FF]'}`}
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+            <div className="space-y-1.5 pt-1 text-[11px]">
+              <div className="flex justify-between">
+                <span className="text-[var(--muted)]">Reserve</span>
+                <span className="font-semibold text-[var(--ink)]">
+                  {raisedSol.toFixed(1)} / {token.targetSol} SOL
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[var(--muted)]">Market Cap</span>
+                <span className="font-semibold text-[var(--ink)]">{token.mcapUsd}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[var(--muted)]">LP Authority</span>
+                <span className="font-semibold text-emerald-800">Burned at 100%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

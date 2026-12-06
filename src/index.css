@@ -1,0 +1,152 @@
+@import "tailwindcss";
+
+:root {
+  --ground: #f5f4f0;
+  --surface: #eceae3;
+  --surface-strong: #e3e0d6;
+  --ink: #111214;
+  --muted: #575b62;
+  --line: rgba(17, 18, 20, 0.12);
+  --accent: #0047ff;
+  --accent-ink: #f5f4f0;
+  --signal: #e59500;
+}
+
+@layer base {
+  html {
+    background-color: var(--ground);
+    color: var(--ink);
+    font-family: 'Bricolage Grotesque', -apple-system, BlinkMacSystemFont, sans-serif;
+    scroll-behavior: auto;
+  }
+
+  body {
+    background-color: var(--ground);
+    color: var(--ink);
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.font-display {
+  font-family: 'Bricolage Grotesque', sans-serif;
+  letter-spacing: -0.035em;
+  line-height: 0.96;
+}
+
+/* Ponzu-style subtle dot-matrix canvas (light mode) */
+.bg-dot-canvas {
+  background-color: var(--ground);
+  background-image: radial-gradient(rgba(17, 18, 20, 0.13) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* Halftone risograph fill for masked hero letters (tuned for light ground) */
+.halftone-letter {
+  color: transparent;
+  -webkit-background-clip: text;
+  background-clip: text;
+  background-image:
+    radial-gradient(circle at 30% 35%, #e59500 1.4px, transparent 1.5px),
+    radial-gradient(circle at 75% 70%, #0047ff 1.2px, transparent 1.3px),
+    linear-gradient(135deg, #d97706 0%, #059669 50%, #0047ff 100%);
+  background-size: 7px 7px, 9px 9px, 100% 100%;
+}
+
+.skip-link {
+  position: fixed;
+  top: -100%;
+  left: 1rem;
+  z-index: 100;
+  background: var(--ink);
+  color: var(--ground);
+  padding: 0.6rem 1rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border-radius: 4px;
+}
+.skip-link:focus {
+  top: 1rem;
+}
+
+html.motion [data-reveal] {
+  opacity: 0;
+  transform: translateY(22px);
+}
+
+/* Inner-text roll */
+.roll {
+  display: inline-grid;
+  overflow: clip;
+  vertical-align: middle;
+}
+.roll > span {
+  grid-area: 1 / 1;
+  transition: translate 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.roll > span + span {
+  translate: 0 110%;
+}
+@media (hover: hover) {
+  .group:hover .roll > span,
+  .roll:hover > span {
+    translate: 0 -110%;
+  }
+  .group:hover .roll > span + span,
+  .roll:hover > span + span {
+    translate: 0 0;
+  }
+}
+.group:focus-visible .roll > span,
+.roll:focus-visible > span {
+  translate: 0 -110%;
+}
+.group:focus-visible .roll > span + span,
+.roll:focus-visible > span + span {
+  translate: 0 0;
+}
+
+/* Underline draw */
+.draw-link {
+  background: linear-gradient(var(--accent) 0 0) left bottom / 0% 1.5px no-repeat;
+  transition: background-size 0.35s cubic-bezier(0.16, 1, 0.3, 1), color 0.25s ease;
+}
+@media (hover: hover) {
+  .draw-link:hover {
+    background-size: 100% 1.5px;
+    color: var(--ink);
+  }
+}
+.draw-link:focus-visible {
+  background-size: 100% 1.5px;
+  color: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roll > span,
+  .draw-link {
+    transition: none;
+    translate: none !important;
+  }
+  .roll > span + span {
+    visibility: hidden;
+  }
+}
