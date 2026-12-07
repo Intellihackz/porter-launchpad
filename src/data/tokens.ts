@@ -2,8 +2,9 @@ export interface LaunchToken {
   id: string;
   mint: string;
   fullMint?: string;
+  poolId?: string;
   txSignature?: string;
-  cluster?: 'devnet' | 'mainnet-beta';
+  cluster?: 'devnet' | 'mainnet-beta' | 'elysium';
   name: string;
   ticker: string;
   initials: string;

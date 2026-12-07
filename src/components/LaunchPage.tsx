@@ -1,11 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { useWalletModal } from '@solana/wallet-adapter-react-ui';
 import { ArrowUpRight, Check, Copy, ImagePlus, Loader2, ShieldCheck, Sparkles, X } from 'lucide-react';
+import type { Address } from 'viem';
 import { saveLaunchedToken, type LaunchToken } from '../data/tokens';
+import {
+  connectElysiumWallet,
+  fetchElysiumFactoryInfo,
+  launchOnElysium,
+  type ElysiumFactoryInfo,
+} from '../lib/elysiumLaunch';
 import { launchSplToken2022 } from '../lib/solanaLaunch';
 import type { SolanaCluster } from '../main';
 
+type LaunchChain = 'solana' | 'elysium';
 type CurvePreset = 'standard' | 'steep' | 'flat';
 type PqScheme = 'ML-DSA-65' | 'SLH-DSA-128f' | 'Hybrid-Ed25519-MLDSA';
 
@@ -32,16 +40,25 @@ export function LaunchPage({ cluster, onChangeCluster, onTokenLaunched }: Launch
   const wallet = useWallet();
   const { setVisible } = useWalletModal();
 
+  const [chain, setChain] = useState<LaunchChain>('elysium');
+  const [evmAccount, setEvmAccount] = useState<Address | null>(null);
+  const [elysiumInfo, setElysiumInfo] = useState<ElysiumFactoryInfo | null>(null);
+  const [loadingFactory, setLoadingFactory] = useState(false);
+  const [selectedConfigIdx, setSelectedConfigIdx] = useState(0);
+  const [firstBuyHype, setFirstBuyHype] = useState('0');
+
   const [name, setName] = useState('Lattice');
   const [ticker, setTicker] = useState('LAT');
   const [description, setDescription] = useState(
-    'Post-quantum liquidity primitive secured by ML-DSA-65 lattice signatures on Solana.',
+    'Post-quantum fair-launch token deployed via Porter.',
   );
+  const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [imageName, setImageName] = useState<string | null>(null);
   const [website, setWebsite] = useState('');
   const [twitter, setTwitter] = useState('');
   const [telegram, setTelegram] = useState('');
+  const [discord, setDiscord] = useState('');
   const [supply, setSupply] = useState('1000000000');
   const [targetSol, setTargetSol] = useState('85');
   const [preset, setPreset] = useState<CurvePreset>('standard');
@@ -53,12 +70,38 @@ export function LaunchPage({ cluster, onChangeCluster, onTokenLaunched }: Launch
   const [deployedToken, setDeployedToken] = useState<LaunchToken | null>(null);
   const [copied, setCopied] = useState(false);
 
+  useEffect(() => {
+    if (chain !== 'elysium') return;
+    let cancelled = false;
+    setLoadingFactory(true);
+    fetchElysiumFactoryInfo()
+      .then((info) => {
+        if (!cancelled) {
+          setElysiumInfo(info);
+          setSelectedConfigIdx(0);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setErrorMsg(err instanceof Error ? err.message : 'Failed to load Elysium factory configs');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingFactory(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [chain]);
+
   const cfg = CURVE_PRESETS[preset];
   const cleanTicker = `$${(ticker.trim() || 'TKN').toUpperCase()}`;
+  const selectedRow = elysiumInfo?.configs[selectedConfigIdx] ?? null;
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setImageFile(file);
     setImageName(file.name);
     const reader = new FileReader();
     reader.onload = () => {
@@ -84,10 +127,84 @@ export function LaunchPage({ cluster, onChangeCluster, onTokenLaunched }: Launch
     points.push(`${x.toFixed(1)},${y.toFixed(1)}`);
   }
 
+  const handleConnectEvm = async () => {
+    setErrorMsg(null);
+    try {
+      const addr = await connectElysiumWallet();
+      setEvmAccount(addr);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Could not connect EVM wallet.');
+    }
+  };
+
   const handleDeploy = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
+    if (chain === 'elysium') {
+      if (!evmAccount) {
+        await handleConnectEvm();
+        return;
+      }
+      if (!elysiumInfo || !selectedRow) {
+        setErrorMsg('Elysium factory configs are still loading or unavailable.');
+        return;
+      }
+      setIsDeploying(true);
+      try {
+        const res = await launchOnElysium({
+          account: evmAccount,
+          factory: elysiumInfo.factory,
+          row: selectedRow,
+          launchFee: elysiumInfo.launchFee,
+          name: name.trim() || 'Untitled',
+          symbol: cleanTicker,
+          description,
+          imageFile,
+          firstBuyHype,
+          socials: { website, twitter, telegram, discord },
+        });
+
+        const shortAddr = `${res.tokenAddress.slice(0, 6)}...${res.tokenAddress.slice(-4)}`;
+        const newToken: LaunchToken = {
+          id: res.tokenAddress,
+          mint: shortAddr,
+          fullMint: res.tokenAddress,
+          poolId: res.poolId,
+          txSignature: res.txHash,
+          cluster: 'elysium',
+          name: name.trim() || 'Untitled',
+          ticker: cleanTicker,
+          initials: (ticker.trim() || 'TKN').toUpperCase().slice(0, 4),
+          accentBg: '#0047FF',
+          accentFg: '#F5F4F0',
+          imageDataUrl: imagePreview ?? undefined,
+          description: description.trim() || 'Launched on Elysium via LaunchFactory.',
+          age: 'just now',
+          scheme: pqScheme,
+          raisedSol: Number(firstBuyHype) || 0,
+          targetSol: 85,
+          mcapUsd: 'Elysium',
+          holders: 1,
+          status: 'bonding',
+          links: {
+            web: website.trim() || undefined,
+            x: twitter.trim() || undefined,
+            tg: telegram.trim() || undefined,
+          },
+        };
+
+        saveLaunchedToken(newToken);
+        setDeployedToken(newToken);
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : 'Elysium launch failed.');
+      } finally {
+        setIsDeploying(false);
+      }
+      return;
+    }
+
+    // Solana SPL Token-2022 Flow
     if (!wallet.connected || !wallet.publicKey) {
       setVisible(true);
       return;
@@ -148,31 +265,48 @@ export function LaunchPage({ cluster, onChangeCluster, onTokenLaunched }: Launch
   if (website.trim()) linksObj.website = website.trim();
   if (twitter.trim()) linksObj.x = twitter.trim();
   if (telegram.trim()) linksObj.telegram = telegram.trim();
+  if (discord.trim()) linksObj.discord = discord.trim();
 
   const payloadJson = JSON.stringify(
-    {
-      protocol: 'porter/pq-v1',
-      standard: 'spl-token-2022',
-      cluster,
-      security: {
-        scheme: pqScheme,
-        nistStandard: PQ_STANDARDS[pqScheme],
-        revokeMintAuthority: true,
-      },
-      token: {
-        name: name.trim() || 'Untitled',
-        symbol: cleanTicker,
-        description: description.trim() || undefined,
-        image: imageName ? `ipfs://${imageName}` : undefined,
-        links: Object.keys(linksObj).length > 0 ? linksObj : undefined,
-        supply: Number(supply) || 1_000_000_000,
-      },
-      curve: {
-        preset,
-        graduationSol: Number(targetSol) || 85,
-      },
-      antiSnipe: antiSnipe ? { slots: 12, maxWalletPct: 1.5 } : false,
-    },
+    chain === 'elysium'
+      ? {
+          protocol: 'elysium/launch-factory',
+          chainId: 99901,
+          factory: elysiumInfo?.factory ?? 'loading...',
+          configId: selectedRow ? Number(selectedRow.id) : 0,
+          launchFeeHype: elysiumInfo?.launchFeeFormatted ?? '...',
+          firstBuyHype: Number(firstBuyHype) || 0,
+          token: {
+            name: name.trim() || 'Untitled',
+            symbol: cleanTicker,
+            description: description.trim() || undefined,
+            image: imageName || 'auto-generated.png',
+            socials: Object.keys(linksObj).length > 0 ? linksObj : undefined,
+          },
+        }
+      : {
+          protocol: 'porter/pq-v1',
+          standard: 'spl-token-2022',
+          cluster,
+          security: {
+            scheme: pqScheme,
+            nistStandard: PQ_STANDARDS[pqScheme],
+            revokeMintAuthority: true,
+          },
+          token: {
+            name: name.trim() || 'Untitled',
+            symbol: cleanTicker,
+            description: description.trim() || undefined,
+            image: imageName ? `ipfs://${imageName}` : undefined,
+            links: Object.keys(linksObj).length > 0 ? linksObj : undefined,
+            supply: Number(supply) || 1_000_000_000,
+          },
+          curve: {
+            preset,
+            graduationSol: Number(targetSol) || 85,
+          },
+          antiSnipe: antiSnipe ? { slots: 12, maxWalletPct: 1.5 } : false,
+        },
     null,
     2,
   );
@@ -183,9 +317,10 @@ export function LaunchPage({ cluster, onChangeCluster, onTokenLaunched }: Launch
     setTimeout(() => setCopied(false), 1800);
   };
 
-  const explorerTxUrl = deployedToken?.txSignature
-    ? `https://explorer.solana.com/tx/${deployedToken.txSignature}${cluster === 'devnet' ? '?cluster=devnet' : ''}`
-    : null;
+  const explorerTxUrl =
+    deployedToken?.txSignature && deployedToken.cluster !== 'elysium'
+      ? `https://explorer.solana.com/tx/${deployedToken.txSignature}${cluster === 'devnet' ? '?cluster=devnet' : ''}`
+      : null;
 
   return (
     <div className="relative z-10 mx-auto w-full max-w-5xl space-y-6">
@@ -199,7 +334,9 @@ export function LaunchPage({ cluster, onChangeCluster, onTokenLaunched }: Launch
         </h1>
 
         <p data-intro className="mx-auto max-w-lg text-sm text-[var(--muted)]">
-          Zero-contract SPL Token-2022 deployment with embedded {pqScheme} metadata on Solana.
+          {chain === 'elysium'
+            ? 'Deploy token, pool, locked liquidity & first buy in one Elysium LaunchFactory call.'
+            : `Zero-contract SPL Token-2022 deployment with embedded ${pqScheme} metadata on Solana.`}
         </p>
       </div>
 
@@ -208,29 +345,59 @@ export function LaunchPage({ cluster, onChangeCluster, onTokenLaunched }: Launch
         data-intro
         className="grid grid-cols-1 gap-6 lg:grid-cols-12 rounded-3xl border border-black/10 bg-[#ECEAE3]/85 p-5 sm:p-7 backdrop-blur-md shadow-xl shadow-black/5"
       >
-        {/* Left: Token & Curve Form */}
+        {/* Left: Form */}
         <form onSubmit={handleDeploy} className="lg:col-span-7 space-y-4">
-          {/* Cluster Toggle */}
-          <div className="flex items-center justify-between rounded-xl border border-black/10 bg-[#F5F4F0] px-3.5 py-2">
-            <span className="font-mono text-[11px] uppercase text-[var(--muted)]">
-              Solana Network
-            </span>
+          {/* Chain Switcher (Elysium vs Solana) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-black/10 bg-[#F5F4F0] px-3.5 py-2">
             <div className="flex items-center gap-1">
-              {(['devnet', 'mainnet-beta'] as const).map((net) => (
+              {(['elysium', 'solana'] as const).map((c) => (
                 <button
-                  key={net}
+                  key={c}
                   type="button"
-                  onClick={() => onChangeCluster(net)}
-                  className={`rounded-lg px-2.5 py-1 font-mono text-[11px] font-semibold uppercase transition cursor-pointer ${
-                    cluster === net
+                  onClick={() => {
+                    setChain(c);
+                    setErrorMsg(null);
+                    setDeployedToken(null);
+                  }}
+                  className={`rounded-lg px-3 py-1.5 font-mono text-[11px] font-semibold uppercase transition cursor-pointer ${
+                    chain === c
                       ? 'bg-[#111214] text-[#F5F4F0]'
                       : 'text-black/60 hover:text-black'
                   }`}
                 >
-                  {net === 'mainnet-beta' ? 'mainnet' : 'devnet'}
+                  {c === 'elysium' ? 'Elysium (HYPE)' : 'Solana (SOL)'}
                 </button>
               ))}
             </div>
+
+            {chain === 'elysium' ? (
+              <button
+                type="button"
+                onClick={handleConnectEvm}
+                className="rounded-lg bg-[#0047FF] px-3 py-1.5 font-mono text-[11px] font-semibold text-white cursor-pointer"
+              >
+                {evmAccount
+                  ? `${evmAccount.slice(0, 6)}...${evmAccount.slice(-4)}`
+                  : 'Connect EVM'}
+              </button>
+            ) : (
+              <div className="flex items-center gap-1">
+                {(['devnet', 'mainnet-beta'] as const).map((net) => (
+                  <button
+                    key={net}
+                    type="button"
+                    onClick={() => onChangeCluster(net)}
+                    className={`rounded-lg px-2.5 py-1 font-mono text-[11px] font-semibold uppercase transition cursor-pointer ${
+                      cluster === net
+                        ? 'bg-[#111214] text-[#F5F4F0]'
+                        : 'text-black/60 hover:text-black'
+                    }`}
+                  >
+                    {net === 'mainnet-beta' ? 'mainnet' : 'devnet'}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Image + Stacked Name/Ticker */}
@@ -251,6 +418,7 @@ export function LaunchPage({ cluster, onChangeCluster, onTokenLaunched }: Launch
                       type="button"
                       aria-label="Remove image"
                       onClick={() => {
+                        setImageFile(null);
                         setImagePreview(null);
                         setImageName(null);
                       }}
@@ -265,7 +433,7 @@ export function LaunchPage({ cluster, onChangeCluster, onTokenLaunched }: Launch
                     <span className="font-mono text-[10px]">UPLOAD</span>
                     <input
                       type="file"
-                      accept="image/*"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
                       onChange={handleImageChange}
                       className="sr-only"
                     />
@@ -323,7 +491,7 @@ export function LaunchPage({ cluster, onChangeCluster, onTokenLaunched }: Launch
             <span className="block font-mono text-[11px] uppercase text-[var(--muted)] mb-1.5">
               Links (optional)
             </span>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <input
                 type="url"
                 value={website}
@@ -348,102 +516,151 @@ export function LaunchPage({ cluster, onChangeCluster, onTokenLaunched }: Launch
                 aria-label="Telegram URL"
                 className="w-full rounded-xl border border-black/12 bg-[#F5F4F0] px-3 py-2 text-xs text-[var(--ink)] outline-none focus:border-[var(--accent)]"
               />
+              {chain === 'elysium' && (
+                <input
+                  type="url"
+                  value={discord}
+                  onChange={(e) => setDiscord(e.target.value)}
+                  placeholder="https://discord.gg/..."
+                  aria-label="Discord URL"
+                  className="w-full rounded-xl border border-black/12 bg-[#F5F4F0] px-3 py-2 text-xs text-[var(--ink)] outline-none focus:border-[var(--accent)]"
+                />
+              )}
             </div>
           </div>
 
-          {/* Supply & Target */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="launch-supply" className="block font-mono text-[11px] uppercase text-[var(--muted)] mb-1.5">
-                Total Supply
-              </label>
-              <input
-                id="launch-supply"
-                value={supply}
-                onChange={(e) => setSupply(e.target.value.replace(/\D/g, ''))}
-                required
-                className="w-full rounded-xl border border-black/12 bg-[#F5F4F0] px-3.5 py-2.5 font-mono text-sm text-[var(--ink)] outline-none focus:border-[var(--accent)]"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="launch-cap" className="block font-mono text-[11px] uppercase text-[var(--muted)] mb-1.5">
-                Graduation Target (SOL)
-              </label>
-              <input
-                id="launch-cap"
-                value={targetSol}
-                onChange={(e) => setTargetSol(e.target.value.replace(/[^\d.]/g, ''))}
-                required
-                className="w-full rounded-xl border border-black/12 bg-[#F5F4F0] px-3.5 py-2.5 font-mono text-sm text-[var(--ink)] outline-none focus:border-[var(--accent)]"
-              />
-            </div>
-          </div>
-
-          {/* Curve Preset */}
-          <div>
-            <span className="block font-mono text-[11px] uppercase text-[var(--muted)] mb-2">
-              Bonding Curve Preset
-            </span>
-            <div className="grid grid-cols-3 gap-2">
-              {(Object.keys(CURVE_PRESETS) as CurvePreset[]).map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => {
-                    setPreset(key);
-                    setTargetSol(CURVE_PRESETS[key].defaultCap);
-                  }}
-                  className={`rounded-xl border px-3 py-2.5 font-mono text-xs font-medium transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer ${
-                    preset === key
-                      ? 'border-[#111214] bg-[#111214] text-[#F5F4F0]'
-                      : 'border-black/10 bg-[#F5F4F0] text-black/70 hover:text-black'
-                  }`}
-                >
-                  {CURVE_PRESETS[key].label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* PQ Signature Scheme & Anti-Snipe */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="launch-pq" className="block font-mono text-[11px] uppercase text-[var(--muted)] mb-1.5">
-                PQ Signature Scheme
-              </label>
-              <select
-                id="launch-pq"
-                value={pqScheme}
-                onChange={(e) => setPqScheme(e.target.value as PqScheme)}
-                className="w-full rounded-xl border border-black/12 bg-[#F5F4F0] px-3 py-2.5 font-mono text-xs text-[var(--ink)] outline-none focus:border-[var(--accent)]"
-              >
-                <option value="ML-DSA-65">ML-DSA-65 (NIST FIPS 204)</option>
-                <option value="SLH-DSA-128f">SLH-DSA-128f (NIST FIPS 205)</option>
-                <option value="Hybrid-Ed25519-MLDSA">Hybrid Ed25519 + ML-DSA-65</option>
-              </select>
-            </div>
-
-            <div className="flex items-center justify-between rounded-xl border border-black/10 bg-[#F5F4F0] px-3.5 py-2">
+          {/* Chain-specific parameters */}
+          {chain === 'elysium' ? (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <div className="text-xs font-semibold text-[var(--ink)]">Anti-Snipe</div>
-                <div className="text-[11px] text-[var(--muted)]">1.5% max / 12 slots</div>
+                <label htmlFor="elysium-row" className="block font-mono text-[11px] uppercase text-[var(--muted)] mb-1.5">
+                  Factory Config Row {loadingFactory ? '(loading...)' : ''}
+                </label>
+                <select
+                  id="elysium-row"
+                  value={selectedConfigIdx}
+                  onChange={(e) => setSelectedConfigIdx(Number(e.target.value))}
+                  disabled={!elysiumInfo || elysiumInfo.configs.length === 0}
+                  className="w-full rounded-xl border border-black/12 bg-[#F5F4F0] px-3 py-2.5 font-mono text-xs text-[var(--ink)] outline-none focus:border-[var(--accent)]"
+                >
+                  {elysiumInfo?.configs.map((row, idx) => (
+                    <option key={row.id.toString()} value={idx}>
+                      #{row.id.toString()} • {row.isNativeQuote ? 'Native HYPE' : 'ERC-20'} • Fee {(row.totalFeePips / 10000).toFixed(2)}%
+                    </option>
+                  ))}
+                  {(!elysiumInfo || elysiumInfo.configs.length === 0) && (
+                    <option value={0}>Loading enabled rows...</option>
+                  )}
+                </select>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={antiSnipe}
-                onClick={() => setAntiSnipe((v) => !v)}
-                className={`rounded-lg px-3 py-1.5 font-mono text-[11px] font-semibold transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer ${
-                  antiSnipe
-                    ? 'bg-[#111214] text-[#F5F4F0]'
-                    : 'border border-black/15 bg-transparent text-black/55'
-                }`}
-              >
-                {antiSnipe ? 'ON' : 'OFF'}
-              </button>
+
+              <div>
+                <label htmlFor="first-buy-hype" className="block font-mono text-[11px] uppercase text-[var(--muted)] mb-1.5">
+                  First Buy (HYPE) {elysiumInfo ? `• Fee ${elysiumInfo.launchFeeFormatted}` : ''}
+                </label>
+                <input
+                  id="first-buy-hype"
+                  value={firstBuyHype}
+                  onChange={(e) => setFirstBuyHype(e.target.value.replace(/[^\d.]/g, ''))}
+                  placeholder="0"
+                  className="w-full rounded-xl border border-black/12 bg-[#F5F4F0] px-3.5 py-2.5 font-mono text-sm text-[var(--ink)] outline-none focus:border-[var(--accent)]"
+                />
+              </div>
             </div>
-          </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="launch-supply" className="block font-mono text-[11px] uppercase text-[var(--muted)] mb-1.5">
+                    Total Supply
+                  </label>
+                  <input
+                    id="launch-supply"
+                    value={supply}
+                    onChange={(e) => setSupply(e.target.value.replace(/\D/g, ''))}
+                    required
+                    className="w-full rounded-xl border border-black/12 bg-[#F5F4F0] px-3.5 py-2.5 font-mono text-sm text-[var(--ink)] outline-none focus:border-[var(--accent)]"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="launch-cap" className="block font-mono text-[11px] uppercase text-[var(--muted)] mb-1.5">
+                    Graduation Target (SOL)
+                  </label>
+                  <input
+                    id="launch-cap"
+                    value={targetSol}
+                    onChange={(e) => setTargetSol(e.target.value.replace(/[^\d.]/g, ''))}
+                    required
+                    className="w-full rounded-xl border border-black/12 bg-[#F5F4F0] px-3.5 py-2.5 font-mono text-sm text-[var(--ink)] outline-none focus:border-[var(--accent)]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <span className="block font-mono text-[11px] uppercase text-[var(--muted)] mb-2">
+                  Bonding Curve Preset
+                </span>
+                <div className="grid grid-cols-3 gap-2">
+                  {(Object.keys(CURVE_PRESETS) as CurvePreset[]).map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => {
+                        setPreset(key);
+                        setTargetSol(CURVE_PRESETS[key].defaultCap);
+                      }}
+                      className={`rounded-xl border px-3 py-2.5 font-mono text-xs font-medium transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer ${
+                        preset === key
+                          ? 'border-[#111214] bg-[#111214] text-[#F5F4F0]'
+                          : 'border-black/10 bg-[#F5F4F0] text-black/70 hover:text-black'
+                      }`}
+                    >
+                      {CURVE_PRESETS[key].label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="launch-pq" className="block font-mono text-[11px] uppercase text-[var(--muted)] mb-1.5">
+                    PQ Signature Scheme
+                  </label>
+                  <select
+                    id="launch-pq"
+                    value={pqScheme}
+                    onChange={(e) => setPqScheme(e.target.value as PqScheme)}
+                    className="w-full rounded-xl border border-black/12 bg-[#F5F4F0] px-3 py-2.5 font-mono text-xs text-[var(--ink)] outline-none focus:border-[var(--accent)]"
+                  >
+                    <option value="ML-DSA-65">ML-DSA-65 (NIST FIPS 204)</option>
+                    <option value="SLH-DSA-128f">SLH-DSA-128f (NIST FIPS 205)</option>
+                    <option value="Hybrid-Ed25519-MLDSA">Hybrid Ed25519 + ML-DSA-65</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center justify-between rounded-xl border border-black/10 bg-[#F5F4F0] px-3.5 py-2">
+                  <div>
+                    <div className="text-xs font-semibold text-[var(--ink)]">Anti-Snipe</div>
+                    <div className="text-[11px] text-[var(--muted)]">1.5% max / 12 slots</div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={antiSnipe}
+                    onClick={() => setAntiSnipe((v) => !v)}
+                    className={`rounded-lg px-3 py-1.5 font-mono text-[11px] font-semibold transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer ${
+                      antiSnipe
+                        ? 'bg-[#111214] text-[#F5F4F0]'
+                        : 'border border-black/15 bg-transparent text-black/55'
+                    }`}
+                  >
+                    {antiSnipe ? 'ON' : 'OFF'}
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
 
           {errorMsg && (
             <div className="rounded-xl border border-rose-600/30 bg-rose-500/10 px-3.5 py-2.5 font-mono text-xs text-rose-800">
@@ -459,8 +676,24 @@ export function LaunchPage({ cluster, onChangeCluster, onTokenLaunched }: Launch
             {isDeploying ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                <span>Signing &amp; Confirming on {cluster}...</span>
+                <span>
+                  {chain === 'elysium'
+                    ? 'Uploading IPFS Metadata & Launching...'
+                    : `Signing & Confirming on ${cluster}...`}
+                </span>
               </>
+            ) : chain === 'elysium' ? (
+              evmAccount ? (
+                <>
+                  <ShieldCheck className="h-4 w-4" />
+                  <span>Launch {cleanTicker} on Elysium (99901)</span>
+                </>
+              ) : (
+                <>
+                  <ShieldCheck className="h-4 w-4" />
+                  <span>Connect EVM Wallet to Launch {cleanTicker}</span>
+                </>
+              )
             ) : wallet.connected ? (
               <>
                 <ShieldCheck className="h-4 w-4" />
@@ -502,8 +735,14 @@ export function LaunchPage({ cluster, onChangeCluster, onTokenLaunched }: Launch
             </div>
 
             <div className="flex items-center justify-between font-mono text-[11px]">
-              <span className="font-semibold text-[var(--ink)]">CURVE PREVIEW</span>
-              <span className="text-[#0047FF] font-semibold">{cleanTicker} • {targetSol || 85} SOL CAP</span>
+              <span className="font-semibold text-[var(--ink)]">
+                {chain === 'elysium' ? 'ELYSIUM FACTORY' : 'CURVE PREVIEW'}
+              </span>
+              <span className="text-[#0047FF] font-semibold">
+                {chain === 'elysium'
+                  ? `CHAIN 99901 • HYPE`
+                  : `${cleanTicker} • ${targetSol || 85} SOL CAP`}
+              </span>
             </div>
 
             <div className="rounded-xl border border-black/10 bg-[#ECEAE3]/60 p-3">
@@ -540,9 +779,15 @@ export function LaunchPage({ cluster, onChangeCluster, onTokenLaunched }: Launch
           {deployedToken ? (
             <div className="rounded-xl border border-emerald-600/30 bg-emerald-500/10 p-3.5 font-mono text-xs space-y-2">
               <div className="flex items-center gap-1.5 font-semibold text-emerald-800">
-                <Sparkles className="h-3.5 w-3.5" /> Minted on Solana ({cluster})
+                <Sparkles className="h-3.5 w-3.5" />
+                {deployedToken.cluster === 'elysium'
+                  ? 'Launched on Elysium (99901)'
+                  : `Minted on Solana (${cluster})`}
               </div>
-              <div className="text-black/75 truncate">Mint: {deployedToken.fullMint}</div>
+              <div className="text-black/75 truncate">Token: {deployedToken.fullMint}</div>
+              {deployedToken.poolId && (
+                <div className="text-black/60 truncate">Pool: {deployedToken.poolId}</div>
+              )}
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <button
                   type="button"
@@ -565,8 +810,8 @@ export function LaunchPage({ cluster, onChangeCluster, onTokenLaunched }: Launch
             </div>
           ) : (
             <div className="font-mono text-[11px] text-[var(--muted)] flex items-center justify-between pt-1">
-              <span>SPL TOKEN-2022</span>
-              <span>FIXED SUPPLY (MINT REVOKED)</span>
+              <span>{chain === 'elysium' ? 'MONTRA LAUNCHFACTORY' : 'SPL TOKEN-2022'}</span>
+              <span>{chain === 'elysium' ? 'POOL + LOCKED LP + 1ST BUY' : 'FIXED SUPPLY'}</span>
             </div>
           )}
         </div>
