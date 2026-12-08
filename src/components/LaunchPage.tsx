@@ -4,11 +4,6 @@ import { useWalletModal } from '@solana/wallet-adapter-react-ui';
 import { ArrowUpRight, ImagePlus, Loader2, Rocket, X } from 'lucide-react';
 import { saveLaunchedToken, type LaunchToken } from '../data/tokens';
 import { launchPumpToken } from '../lib/pumpPortal';
-import {
-  createMetadataDraft,
-  deleteMetadataDraft,
-  registerLaunch,
-} from '../lib/porterRegistry';
 import type { SolanaCluster } from '../main';
 
 interface LaunchPageProps {
@@ -29,14 +24,11 @@ export function LaunchPage({ cluster, onTokenLaunched }: LaunchPageProps) {
   const [twitter, setTwitter] = useState('');
   const [telegram, setTelegram] = useState('');
   const [discord, setDiscord] = useState('');
+  const [metadataUri, setMetadataUri] = useState('');
   const [initialBuySol, setInitialBuySol] = useState('0');
   const [isDeploying, setIsDeploying] = useState(false);
-  const [isRetryingRegistry, setIsRetryingRegistry] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [registryWarning, setRegistryWarning] = useState<string | null>(null);
   const [deployedToken, setDeployedToken] = useState<LaunchToken | null>(null);
-  const [deployedMetadataId, setDeployedMetadataId] = useState<string | null>(null);
-  const [deployedCreator, setDeployedCreator] = useState<string | null>(null);
 
   const cleanTicker = ticker.trim().replace(/^\$/, '').toUpperCase();
   const explorerTxUrl = deployedToken?.txSignature
@@ -65,10 +57,10 @@ export function LaunchPage({ cluster, onTokenLaunched }: LaunchPageProps) {
   const handleDeploy = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-    setRegistryWarning(null);
 
-    if (!imagePreview) {
-      setErrorMsg('Upload an image for your token.');
+    const uri = metadataUri.trim();
+    if (!/^(https?:\/\/|ipfs:\/\/|ar:\/\/)/i.test(uri)) {
+      setErrorMsg('Enter a hosted metadata JSON URI (https://, ipfs://, or ar://).');
       return;
     }
 
@@ -84,29 +76,13 @@ export function LaunchPage({ cluster, onTokenLaunched }: LaunchPageProps) {
     }
 
     setIsDeploying(true);
-    let metadataId: string | null = null;
-    let launchConfirmed = false;
     try {
-      const metadata = await createMetadataDraft({
-        creator: wallet.publicKey.toBase58(),
-        name: name.trim(),
-        symbol: cleanTicker,
-        description: description.trim(),
-        imageDataUrl: imagePreview,
-        website: website.trim() || undefined,
-        x: twitter.trim() || undefined,
-        telegram: telegram.trim() || undefined,
-        discord: discord.trim() || undefined,
-      });
-      metadataId = metadata.metadataId;
-
       const result = await launchPumpToken(connection, wallet, {
         name: name.trim(),
         symbol: cleanTicker,
-        uri: metadata.metadataUri,
+        uri,
         initialBuySol: firstBuy,
       });
-      launchConfirmed = true;
 
       const newToken: LaunchToken = {
         id: result.mintAddress,
@@ -135,60 +111,10 @@ export function LaunchPage({ cluster, onTokenLaunched }: LaunchPageProps) {
 
       saveLaunchedToken(newToken);
       setDeployedToken(newToken);
-      setDeployedMetadataId(metadata.metadataId);
-      setDeployedCreator(wallet.publicKey.toBase58());
-
-      try {
-        await registerLaunch({
-          metadataId: metadata.metadataId,
-          mint: result.mintAddress,
-          creator: wallet.publicKey.toBase58(),
-          signature: result.signature,
-        });
-      } catch (err) {
-        setRegistryWarning(
-          err instanceof Error
-            ? err.message
-            : 'Token launched, but it could not be added to the Porter registry.',
-        );
-      }
     } catch (err) {
-      if (metadataId && !launchConfirmed) {
-        try {
-          await deleteMetadataDraft(metadataId);
-        } catch (cleanupError) {
-          console.error('Could not remove unused metadata draft.', cleanupError);
-        }
-      }
       setErrorMsg(err instanceof Error ? err.message : 'Transaction failed or was rejected.');
     } finally {
       setIsDeploying(false);
-    }
-  };
-
-  const retryRegistrySave = async () => {
-    if (!deployedToken?.fullMint || !deployedToken.txSignature || !deployedMetadataId || !deployedCreator) {
-      setRegistryWarning('Launch details are incomplete; refresh and inspect the transaction before retrying.');
-      return;
-    }
-
-    setIsRetryingRegistry(true);
-    try {
-      await registerLaunch({
-        metadataId: deployedMetadataId,
-        mint: deployedToken.fullMint,
-        creator: deployedCreator,
-        signature: deployedToken.txSignature,
-      });
-      setRegistryWarning(null);
-    } catch (err) {
-      setRegistryWarning(
-        err instanceof Error
-          ? err.message
-          : 'Token launched, but it could not be added to the Porter registry.',
-      );
-    } finally {
-      setIsRetryingRegistry(false);
     }
   };
 
@@ -327,7 +253,25 @@ export function LaunchPage({ cluster, onTokenLaunched }: LaunchPageProps) {
               />
             </div>
             <p className="mt-1.5 text-xs text-[var(--muted)]">
-              Porter hosts your image and token metadata when you launch.
+              Image upload is a local preview only. Your hosted metadata JSON must contain a public image URL, description, and links.
+            </p>
+          </div>
+
+          <div>
+            <label htmlFor="metadata-uri" className="mb-1.5 block font-mono text-[11px] uppercase text-[var(--muted)]">
+              Metadata URI
+            </label>
+            <input
+              id="metadata-uri"
+              type="text"
+              value={metadataUri}
+              onChange={(e) => setMetadataUri(e.target.value)}
+              placeholder="https://.../metadata.json"
+              required
+              className="w-full rounded-xl border border-black/12 bg-[#F5F4F0] px-3.5 py-2.5 font-mono text-xs text-[var(--ink)] outline-none focus:border-[var(--accent)]"
+            />
+            <p className="mt-1.5 text-xs text-[var(--muted)]">
+              Paste the public JSON URI used by the token. Porter does not upload this file in static mode.
             </p>
           </div>
 
@@ -419,21 +363,7 @@ export function LaunchPage({ cluster, onTokenLaunched }: LaunchPageProps) {
             <div className="rounded-xl border border-emerald-600/30 bg-emerald-500/10 p-3.5 font-mono text-xs space-y-2">
               <div className="font-semibold text-emerald-800">Token created and confirmed</div>
               <div className="break-all text-black/75">{deployedToken.fullMint}</div>
-              {registryWarning ? (
-                <div role="status" className="rounded-lg border border-amber-700/20 bg-amber-500/10 p-2 text-amber-950">
-                  <p>{registryWarning}</p>
-                  <button
-                    type="button"
-                    onClick={retryRegistrySave}
-                    disabled={isRetryingRegistry}
-                    className="mt-2 inline-flex items-center gap-1 font-semibold underline disabled:opacity-60"
-                  >
-                    {isRetryingRegistry ? 'Retrying…' : 'Retry registry save'}
-                  </button>
-                </div>
-              ) : (
-                <div className="text-emerald-800">Saved to the Porter launch registry.</div>
-              )}
+              <div className="text-emerald-800">Saved in this browser only.</div>
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <button
                   type="button"

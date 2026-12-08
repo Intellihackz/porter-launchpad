@@ -105,7 +105,6 @@ export async function fetchWalletPorterLaunches(
           id: mintAddr,
           mint: `${mintAddr.slice(0, 6)}...${mintAddr.slice(-4)}`,
           fullMint: mintAddr,
-          creatorAddress: owner.toBase58(),
           cluster,
           name: metadata.name || 'Untitled',
           ticker: `$${sym}`,

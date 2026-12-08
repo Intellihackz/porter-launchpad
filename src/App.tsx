@@ -8,7 +8,6 @@ import { LaunchPage } from './components/LaunchPage';
 import { TokenPage } from './components/TokenPage';
 import { getAllTokens, type LaunchToken } from './data/tokens';
 import { initSmoothScroll, runPageChoreography } from './engine/motion';
-import { fetchRegistryTokens } from './lib/porterRegistry';
 import type { SolanaCluster } from './main';
 
 type Route =
@@ -36,7 +35,6 @@ interface AppProps {
 export function App({ cluster }: AppProps) {
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.pathname));
   const [tokens, setTokens] = useState<LaunchToken[]>(() => getAllTokens());
-  const [registryError, setRegistryError] = useState<string | null>(null);
   const { publicKey, connected, disconnect } = useWallet();
   const { setVisible } = useWalletModal();
   const mainRef = useRef<HTMLElement>(null);
@@ -70,37 +68,6 @@ export function App({ cluster }: AppProps) {
     return () => {
       window.removeEventListener('popstate', onPopState);
       cleanupScroll();
-    };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetchRegistryTokens()
-      .then((registryTokens) => {
-        if (cancelled) return;
-        setTokens((current) => {
-          const merged = new Map<string, LaunchToken>();
-          for (const token of registryTokens) merged.set(token.fullMint || token.id, token);
-          for (const token of current) {
-            const key = token.fullMint || token.id;
-            if (!merged.has(key)) merged.set(key, token);
-          }
-          return Array.from(merged.values());
-        });
-        setRegistryError(null);
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) {
-          setRegistryError(
-            error instanceof Error
-              ? error.message
-              : 'The Porter launch registry could not be reached.',
-          );
-        }
-      });
-
-    return () => {
-      cancelled = true;
     };
   }, []);
 
@@ -265,7 +232,6 @@ export function App({ cluster }: AppProps) {
           <ExplorePage
             tokens={tokens}
             cluster={cluster}
-            registryError={registryError}
             onLaunchNew={() => navigate({ page: 'launch' })}
             onSelectToken={(token) => navigate({ page: 'token', tokenId: token.id })}
             onInspectMint={(mintAddr) => navigate({ page: 'token', tokenId: mintAddr })}

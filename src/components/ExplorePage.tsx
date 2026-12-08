@@ -16,7 +16,6 @@ import type { SolanaCluster } from '../main';
 interface ExplorePageProps {
   tokens: LaunchToken[];
   cluster: SolanaCluster;
-  registryError: string | null;
   onLaunchNew: () => void;
   onSelectToken: (token: LaunchToken) => void;
   onInspectMint: (mintAddress: string) => void;
@@ -25,7 +24,6 @@ interface ExplorePageProps {
 export function ExplorePage({
   tokens,
   cluster,
-  registryError,
   onLaunchNew,
   onSelectToken,
   onInspectMint,
@@ -58,7 +56,7 @@ export function ExplorePage({
     syncFromChain();
   }, [syncFromChain]);
 
-  // Prefer registry metadata when the same mint is also found in the connected wallet.
+  // Prefer locally saved launch metadata when a wallet scan finds the same mint.
   const mergedTokens = (() => {
     const map = new Map<string, LaunchToken>();
     for (const t of tokens) {
@@ -110,18 +108,9 @@ export function ExplorePage({
           Expl<span className="halftone-letter">o</span>re l<span className="halftone-letter">a</span>unches
         </h1>
         <p data-intro className="mx-auto max-w-lg text-sm sm:text-base text-[var(--muted)]">
-          Browse Porter launches or inspect any Solana mint address.
+          Browse launches saved in this browser or inspect any Solana mint address.
         </p>
       </div>
-
-      {registryError && (
-        <div
-          role="status"
-          className="rounded-xl border border-amber-700/25 bg-amber-500/10 px-4 py-3 font-mono text-xs text-amber-950"
-        >
-          Porter’s shared registry is unavailable. Showing launches saved in this browser instead.
-        </div>
-      )}
 
       {/* Filter and Search */}
       <div
