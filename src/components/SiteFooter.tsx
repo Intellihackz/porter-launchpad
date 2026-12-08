@@ -1,4 +1,4 @@
-type FooterPage = 'landing' | 'explore' | 'launch' | 'docs' | 'terms' | 'privacy' | 'token';
+type FooterPage = 'landing' | 'explore' | 'launch' | 'docs' | 'terms' | 'privacy' | 'verify' | 'token';
 
 interface SiteFooterProps {
   current: FooterPage;
@@ -9,6 +9,7 @@ const PRODUCT: { label: string; page: Exclude<FooterPage, 'token'> }[] = [
   { label: 'Launches', page: 'explore' },
   { label: 'Launch a token', page: 'launch' },
   { label: 'Documentation', page: 'docs' },
+  { label: 'Verify a receipt', page: 'verify' },
 ];
 
 const LEGAL: { label: string; page: Exclude<FooterPage, 'token'> }[] = [
@@ -27,7 +28,7 @@ export function SiteFooter({ current, onNavigate }: SiteFooterProps) {
             </svg>
             <span>Porter</span>
           </button>
-          <p>Launch and trade tokens on Solana. Post-quantum signing is in development.</p>
+          <p>Launch and trade tokens on Solana with ML-DSA-65 launch attestations.</p>
         </div>
 
         <nav aria-label="Product">
@@ -68,8 +69,8 @@ export function SiteFooter({ current, onNavigate }: SiteFooterProps) {
           <p className="site-footer__label">Network</p>
           <ul className="site-footer__facts">
             <li>Solana mainnet</li>
-            <li>Wallet signatures today</li>
-            <li>ML-DSA-65 in development</li>
+            <li>ML-DSA-65 launch receipts</li>
+            <li>Wallet-signed transactions</li>
           </ul>
         </div>
       </div>

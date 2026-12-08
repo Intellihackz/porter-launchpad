@@ -68,9 +68,13 @@ export function TermsPage({ onDocs, onPrivacy, onLaunch }: TermsPageProps) {
           title: 'Signatures',
           body: (
             <p>
-              Current transactions are signed by your Solana wallet. ML-DSA-65 and other
-              post-quantum signature work is in development and is not active. Do not treat
-              interface copy about that work as a claim that a live transaction uses it.
+              Launch intents and downloadable launch receipts are signed with ML-DSA-65 (NIST
+              FIPS 204) in your browser. The temporary private key is not stored. Your Solana
+              wallet signs a key-binding message and still signs each on-chain transaction.
+              Receipts are off-chain attestations; trades are not post-quantum signed, and Solana
+              does not verify these receipts on-chain. The JavaScript cryptography implementation
+              has not received an independent security audit and does not claim constant-time
+              execution.
             </p>
           ),
         },

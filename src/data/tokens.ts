@@ -1,8 +1,11 @@
+import type { LaunchAttestation } from '../lib/pqAttestation';
+
 export interface LaunchToken {
   id: string;
   mint: string;
   fullMint?: string;
   txSignature?: string;
+  pqAttestation?: LaunchAttestation;
   creatorAddress?: string;
   cluster?: 'mainnet-beta';
   name: string;

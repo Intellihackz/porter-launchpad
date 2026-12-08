@@ -1,3 +1,12 @@
 version = 1
 [routing]
 spa = true
+
+[functions]
+enabled = true
+root = "api"
+prefix = "/api"
+timeoutSeconds = 30
+concurrency = 10
+rateLimitPerMinute = 30
+maxBodyBytes = 3145728

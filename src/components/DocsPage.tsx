@@ -5,14 +5,16 @@ interface DocsPageProps {
   onExplore: () => void;
   onTerms: () => void;
   onPrivacy: () => void;
+  onVerify: () => void;
 }
 
 const UPDATED = '8 December 2026';
 
-export function DocsPage({ onLaunch, onExplore, onTerms, onPrivacy }: DocsPageProps) {
+export function DocsPage({ onLaunch, onExplore, onTerms, onPrivacy, onVerify }: DocsPageProps) {
   const nav: DocumentLink[] = [
     { label: 'Launches', onClick: onExplore },
     { label: 'Launch a token', onClick: onLaunch },
+    { label: 'Verify a launch receipt', onClick: onVerify },
     { label: 'Terms', onClick: onTerms },
     { label: 'Privacy', onClick: onPrivacy },
   ];
@@ -36,8 +38,11 @@ export function DocsPage({ onLaunch, onExplore, onTerms, onPrivacy }: DocsPagePr
               </p>
               <p>
                 Porter asks a transaction service to build an unsigned create transaction. Your
-                wallet signs it and Solana mainnet confirms it. The mint, name, and description
-                are saved in this browser so the token shows up under Launches.
+                wallet first signs a message binding a temporary ML-DSA-65 public key to the launch
+                intent. The ML-DSA-65 key signs that intent; your wallet then signs the transaction
+                and Solana mainnet confirms it. Porter signs a receipt that binds the intent to the
+                mint and confirmed transaction. The receipt is saved in this browser with the token
+                and can be downloaded as JSON.
               </p>
             </>
           ),
@@ -83,13 +88,16 @@ export function DocsPage({ onLaunch, onExplore, onTerms, onPrivacy }: DocsPagePr
           body: (
             <>
               <p>
-                Transactions today are authorized by your Solana wallet. ML-DSA-65, the signature
-                scheme in NIST FIPS 204, is in development. It does not sign launches, trades, or
-                anything else on this site.
+                ML-DSA-65, standardized in NIST FIPS 204, signs the launch intent and the
+                downloadable launch receipt. A temporary key is generated in your browser for
+                each launch; its private key is not stored. Your Solana wallet signs a message
+                binding the key to your address, and it still authorizes the on-chain transaction.
               </p>
               <p>
-                When a screen mentions post-quantum signing, it is describing that work. It is not
-                describing the signature on the transaction in front of you.
+                The receipt is an off-chain attestation. It does not make Solana transactions
+                natively post-quantum, enforce the intent on-chain, or post-quantum-sign trades.
+                The browser-based JavaScript cryptography implementation has not received an
+                independent security audit and does not claim constant-time execution.
               </p>
             </>
           ),

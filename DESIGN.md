@@ -9,10 +9,12 @@ Vercel and must not use Vercel's name or claims.
 ## Product truth
 
 - Token launches and trading on Solana are available today.
-- ML-DSA-65 / NIST FIPS 204 signing is in development.
-- Current Solana wallet signatures authorize transactions.
+- ML-DSA-65 / NIST FIPS 204 signs a wallet-bound launch intent and off-chain launch receipt.
+- The connected Solana wallet still signs on-chain transactions; trades are not PQ-signed.
+- The browser JavaScript implementation is unaudited and does not claim constant-time execution.
 
-Keep these states distinct in interface copy. Do not imply that post-quantum signing is active.
+Do not describe Solana transactions as natively quantum-safe or imply that receipts are enforced
+on-chain.
 
 ## System
 

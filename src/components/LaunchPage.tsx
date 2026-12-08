@@ -3,6 +3,8 @@ import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { useWalletModal } from '@solana/wallet-adapter-react-ui';
 import { ArrowUpRight, ImagePlus, Loader2, Rocket, X } from 'lucide-react';
 import { saveLaunchedToken, type LaunchToken } from '../data/tokens';
+import { LaunchAttestationCard } from './LaunchAttestationCard';
+import type { PendingLaunchAttestation } from '../lib/pqAttestation';
 import { launchPumpToken } from '../lib/pumpPortal';
 import type { SolanaCluster } from '../main';
 
@@ -28,6 +30,7 @@ export function LaunchPage({ cluster, onTokenLaunched }: LaunchPageProps) {
   const [initialBuySol, setInitialBuySol] = useState('0');
   const [isDeploying, setIsDeploying] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [attestationWarning, setAttestationWarning] = useState<string | null>(null);
   const [deployedToken, setDeployedToken] = useState<LaunchToken | null>(null);
 
   const cleanTicker = ticker.trim().replace(/^\$/, '').toUpperCase();
@@ -57,6 +60,7 @@ export function LaunchPage({ cluster, onTokenLaunched }: LaunchPageProps) {
   const handleDeploy = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    setAttestationWarning(null);
 
     const uri = metadataUri.trim();
     if (uri && !/^(https?:\/\/|ipfs:\/\/|ar:\/\/)/i.test(uri)) {
@@ -74,9 +78,28 @@ export function LaunchPage({ cluster, onTokenLaunched }: LaunchPageProps) {
       setVisible(true);
       return;
     }
+    const signMessage = wallet.signMessage;
+    if (!signMessage) {
+      setErrorMsg('This wallet cannot sign the message required for an ML-DSA-65 launch receipt.');
+      return;
+    }
 
     setIsDeploying(true);
+    let pendingAttestation: PendingLaunchAttestation | null = null;
+    let pqSigning: typeof import('../lib/pqAttestation') | null = null;
+    const creatorAddress = wallet.publicKey.toBase58();
     try {
+      pqSigning = await import('../lib/pqAttestation');
+      pendingAttestation = await pqSigning.createLaunchAttestation({
+        cluster,
+        walletAddress: creatorAddress,
+        name: name.trim(),
+        symbol: cleanTicker,
+        metadataUri: uri,
+        initialBuySol: firstBuy,
+        signMessage,
+      });
+
       const result = await launchPumpToken(connection, wallet, {
         name: name.trim(),
         symbol: cleanTicker,
@@ -89,7 +112,7 @@ export function LaunchPage({ cluster, onTokenLaunched }: LaunchPageProps) {
         mint: `${result.mintAddress.slice(0, 6)}...${result.mintAddress.slice(-4)}`,
         fullMint: result.mintAddress,
         txSignature: result.signature,
-        creatorAddress: wallet.publicKey.toBase58(),
+        creatorAddress,
         cluster,
         name: name.trim(),
         ticker: `$${cleanTicker}`,
@@ -109,11 +132,23 @@ export function LaunchPage({ cluster, onTokenLaunched }: LaunchPageProps) {
         },
       };
 
+      try {
+        newToken.pqAttestation = pqSigning.finalizeLaunchAttestation(pendingAttestation, {
+          mintAddress: result.mintAddress,
+          transactionSignature: result.signature,
+        });
+      } catch {
+        setAttestationWarning(
+          'The token launched successfully, but Porter could not finish its ML-DSA-65 receipt. The on-chain transaction is unaffected.',
+        );
+      }
+
       saveLaunchedToken(newToken);
       setDeployedToken(newToken);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Transaction failed or was rejected.');
     } finally {
+      pendingAttestation?.secretKey.fill(0);
       setIsDeploying(false);
     }
   };
@@ -125,8 +160,9 @@ export function LaunchPage({ cluster, onTokenLaunched }: LaunchPageProps) {
           Launch a token
         </h1>
         <p data-intro>
-          Set the token, then sign with your Solana wallet. Post-quantum signing is in
-          development and is not used on this form.
+          ML-DSA-65 signs a launch intent and downloadable receipt. Your Solana wallet separately
+          signs the on-chain transaction. Expect one wallet message signature and one transaction
+          signature.
         </p>
       </div>
 
@@ -344,10 +380,11 @@ export function LaunchPage({ cluster, onTokenLaunched }: LaunchPageProps) {
             <div className="rounded-xl border border-black/10 bg-[#ECEAE3]/60 p-4">
               <div className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase text-[var(--ink)]">
                 <Rocket className="h-4 w-4 text-[#0047FF]" />
-                THE QUANTUM ROADMAP
+                POST-QUANTUM LAUNCH RECEIPT
               </div>
               <p className="mt-2 text-xs leading-relaxed text-[var(--muted)]">
-                ML-DSA signing is in development. Today, your Solana wallet signs each transaction.
+                A temporary ML-DSA-65 key signs this launch intent and its confirmed receipt. Your
+                wallet binds the key to your address and still signs the Solana transaction.
               </p>
             </div>
 
@@ -380,6 +417,18 @@ export function LaunchPage({ cluster, onTokenLaunched }: LaunchPageProps) {
                   </a>
                 )}
               </div>
+              {attestationWarning && (
+                <p role="alert" className="text-amber-900">
+                  {attestationWarning}
+                </p>
+              )}
+              {deployedToken.pqAttestation && (
+                <LaunchAttestationCard
+                  attestation={deployedToken.pqAttestation}
+                  mintAddress={deployedToken.fullMint || deployedToken.id}
+                  transactionSignature={deployedToken.txSignature}
+                />
+              )}
             </div>
           ) : (
             <div className="flex items-center justify-between pt-1 font-mono text-[11px] text-[var(--muted)]">

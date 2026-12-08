@@ -18,6 +18,7 @@ import {
   type OnChainTokenDetails,
 } from '../lib/solanaFetch';
 import { tradePumpToken } from '../lib/pumpPortal';
+import { LaunchAttestationCard } from './LaunchAttestationCard';
 import { TokenChart } from './TokenChart';
 
 interface TokenPageProps {
@@ -250,6 +251,14 @@ export function TokenPage({
         <div className="rounded-xl border border-amber-600/30 bg-amber-500/10 px-4 py-2.5 font-mono text-xs text-amber-900">
           RPC lookup note ({activeCluster}): {chainError}
         </div>
+      )}
+
+      {token.pqAttestation && (
+        <LaunchAttestationCard
+          attestation={token.pqAttestation}
+          mintAddress={mintTarget}
+          transactionSignature={token.txSignature}
+        />
       )}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">

@@ -31,9 +31,9 @@ export function PrivacyPage({ onDocs, onTerms, onLaunch }: PrivacyPageProps) {
               <p>
                 When you launch a token, Porter saves a local record so Launches can show it
                 again. That record can include the name, ticker, description, mint address,
-                transaction signature, creator address, links you typed, and an image preview.
-                It stays in local storage on this device. Clearing site data removes it. It does
-                not delete the token on Solana.
+                transaction signature, creator address, links you typed, an image preview, and
+                the ML-DSA-65 launch receipt. It stays in local storage on this device. Clearing
+                site data removes it. It does not delete the token on Solana.
               </p>
               <p>
                 The wallet adapter may store its own connection preference in the browser. Porter
@@ -48,9 +48,21 @@ export function PrivacyPage({ onDocs, onTerms, onLaunch }: PrivacyPageProps) {
           body: (
             <p>
               Connecting a wallet shares the public address with this page. Porter uses it to
-              shorten the address in the header, request signatures, and look up launches tied to
-              that account. The private key never comes to Porter. The wallet vendor’s own
-              privacy policy covers the wallet software.
+              shorten the address in the header, request a launch key-binding message signature,
+              sign transactions, and look up launches tied to that account. The private key never
+              comes to Porter. The wallet vendor’s own privacy policy covers the wallet software.
+            </p>
+          ),
+        },
+        {
+          id: 'attestation',
+          title: 'Launch attestation',
+          body: (
+            <p>
+              Porter generates a temporary ML-DSA-65 key in the browser for each launch. Its
+              private key is cleared after the receipt is created and is not stored. The receipt is
+              saved with the local launch record or downloaded by you. The receipt-verification
+              page checks a selected file on your device; it does not upload the file.
             </p>
           ),
         },

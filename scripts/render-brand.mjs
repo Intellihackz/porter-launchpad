@@ -116,16 +116,16 @@ const html = `<!doctype html>
       <div>
         <p class="eyebrow" style="padding-bottom:12px;border-bottom:1px solid #ebebeb;margin-bottom:22px;">Solana token launchpad</p>
         <h1 class="title" style="font-size:68px;">
-          <span>Building a</span>
-          <span>quantum-safe</span>
-          <span>way to launch</span>
+          <span>ML-DSA-65</span>
+          <span>launch receipts</span>
+          <span>for Solana</span>
         </h1>
       </div>
       <svg class="mark" width="220" height="200" viewBox="0 0 22 20">${triangle(0, 0, 22)}</svg>
     </div>
     <div class="facts" style="padding-top:16px;border-top:1px solid #ebebeb;margin-top:28px;">
       <div><p class="label">Available now</p><p>Launch and trade on Solana.</p></div>
-      <div><p class="label">In development</p><p>ML-DSA-65, NIST FIPS 204.</p></div>
+      <div><p class="label">PQ attestation</p><p>Wallet-bound ML-DSA-65 launch receipts.</p></div>
     </div>
   </section>
 
@@ -137,10 +137,10 @@ const html = `<!doctype html>
     <div style="position:absolute;left:56px;top:118px;width:980px;">
       <p class="eyebrow" style="margin-bottom:18px;">Solana token launchpad</p>
       <h1 class="title" style="font-size:72px;">
-        <span>Building a quantum-safe</span>
-        <span>way to launch</span>
+        <span>ML-DSA-65 launch receipts</span>
+        <span>for Solana</span>
       </h1>
-      <p class="summary" style="margin-top:22px;font-size:20px;">Post-quantum signing is in development. Launch and trade tokens on Solana today.</p>
+      <p class="summary" style="margin-top:22px;font-size:20px;">Wallet-bound launch intents and receipts. Your Solana wallet signs on-chain transactions.</p>
     </div>
     <svg class="mark" width="210" height="191" viewBox="0 0 22 20" style="position:absolute;right:80px;top:150px;">${triangle(0, 0, 22)}</svg>
   </section>
@@ -152,13 +152,13 @@ const html = `<!doctype html>
     </div>
     <p class="eyebrow" style="position:absolute;left:80px;top:168px;">Solana token launchpad</p>
     <h1 class="title" style="position:absolute;left:80px;top:230px;font-size:108px;width:900px;">
-      <span>Building a</span>
-      <span>quantum-safe</span>
-      <span>way to launch</span>
+      <span>ML-DSA-65</span>
+      <span>launch receipts</span>
+      <span>for Solana</span>
     </h1>
     <div style="position:absolute;left:80px;top:640px;max-width:720px;">
-      <p class="summary" style="font-size:28px;">Launch and trade tokens on Solana today.</p>
-      <p class="summary" style="margin-top:8px;font-size:28px;">ML-DSA-65 signing is in development.</p>
+      <p class="summary" style="font-size:28px;">Wallet-bound launch intents and downloadable receipts.</p>
+      <p class="summary" style="margin-top:8px;font-size:28px;">Solana wallets authorize on-chain transactions.</p>
     </div>
     <svg class="mark" width="360" height="328" viewBox="0 0 22 20" style="position:absolute;right:88px;bottom:88px;">${triangle(0, 0, 22)}</svg>
   </section>
@@ -214,8 +214,8 @@ const html = `<!doctype html>
     </div>
     <div class="art" style="padding:28px 32px;display:flex;flex-direction:column;justify-content:space-between;">
       <p class="label">Voice</p>
-      <h2 class="title" style="font-size:42px;max-width:12ch;">Building a quantum-safe way to launch</h2>
-      <p class="summary" style="font-size:15px;">Solana launch and trade are available. Post-quantum signing is in development.</p>
+      <h2 class="title" style="font-size:42px;max-width:12ch;">Post-quantum launch receipts for Solana</h2>
+      <p class="summary" style="font-size:15px;">ML-DSA-65 signs launch attestations; wallets sign on-chain transactions.</p>
     </div>
   </section>
 </body>

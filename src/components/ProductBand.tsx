@@ -20,8 +20,8 @@ const STEPS = [
 
 const STATUS = [
   { label: 'Available now', value: 'Launch and trade on Solana mainnet' },
-  { label: 'In development', value: 'ML-DSA-65, based on NIST FIPS 204' },
-  { label: 'Signing today', value: 'Your Solana wallet, not a lattice signature' },
+  { label: 'PQ attestation', value: 'ML-DSA-65 launch intents and receipts' },
+  { label: 'On-chain signing', value: 'Your Solana wallet signs each transaction' },
 ];
 
 export function ProductBand({ onDocs, onLaunch }: ProductBandProps) {
@@ -29,12 +29,11 @@ export function ProductBand({ onDocs, onLaunch }: ProductBandProps) {
     <section className="product-sheet" aria-labelledby="product-sheet-title">
       <div className="product-sheet__intro" data-reveal>
         <h2 id="product-sheet-title" className="font-display">
-          A launch surface for Solana.
+          Post-quantum launch attestations for Solana.
         </h2>
         <p>
-          Porter prepares the transaction. Your wallet decides whether it exists. Post-quantum
-          signing is the work still ahead, and the interface keeps that separate from the
-          signature you make today.
+          Porter generates a temporary ML-DSA-65 key for each launch intent and receipt. Your
+          wallet binds that key to your address and separately authorizes the on-chain transaction.
         </p>
       </div>
 
