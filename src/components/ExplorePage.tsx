@@ -19,6 +19,7 @@ interface ExplorePageProps {
   onLaunchNew: () => void;
   onSelectToken: (token: LaunchToken) => void;
   onInspectMint: (mintAddress: string) => void;
+  embedded?: boolean;
 }
 
 export function ExplorePage({
@@ -27,6 +28,7 @@ export function ExplorePage({
   onLaunchNew,
   onSelectToken,
   onInspectMint,
+  embedded = false,
 }: ExplorePageProps) {
   const { connection } = useConnection();
   const { publicKey } = useWallet();
@@ -99,17 +101,29 @@ export function ExplorePage({
   });
 
   return (
-    <div className="relative z-10 mx-auto w-full max-w-5xl space-y-6">
-      <div className="text-center space-y-2">
-        <h1
-          data-intro
-          className="font-display text-[clamp(2.4rem,6vw,4.5rem)] font-extrabold text-[var(--ink)] tracking-tight leading-[0.96]"
-        >
-          Expl<span className="halftone-letter">o</span>re l<span className="halftone-letter">a</span>unches
-        </h1>
-        <p data-intro className="mx-auto max-w-lg text-sm sm:text-base text-[var(--muted)]">
-          Browse launches saved in this browser or inspect any Solana mint address.
-        </p>
+    <section
+      id={embedded ? 'explore-launches' : undefined}
+      aria-labelledby={embedded ? 'explore-launches-title' : undefined}
+      className="market relative z-10 w-full"
+    >
+      <div className="market-head">
+        <div>
+          {embedded ? (
+            <h2 id="explore-launches-title" data-intro className="font-display">
+              Launches
+            </h2>
+          ) : (
+            <h1 data-intro className="font-display">
+              Launches
+            </h1>
+          )}
+          <p data-intro>
+            Tokens saved in this browser, plus any Solana mint you paste.
+          </p>
+        </div>
+        <button type="button" onClick={onLaunchNew} className="market-head__action">
+          Launch a token
+        </button>
       </div>
 
       {/* Filter and Search */}
@@ -163,14 +177,14 @@ export function ExplorePage({
 
       {/* Direct Mint Lookup Banner if user pasted a Solana address */}
       {queryIsMint && (
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#0047FF]/30 bg-[#0047FF]/8 px-4 py-3 font-mono text-xs">
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-black/10 bg-white px-4 py-3 font-mono text-xs">
           <span className="truncate text-[var(--ink)]">
             Solana Mint detected: <strong>{trimmedQuery}</strong>
           </span>
           <button
             type="button"
             onClick={() => onInspectMint(trimmedQuery)}
-            className="shrink-0 inline-flex items-center gap-1 rounded-xl bg-[#0047FF] px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
+            className="shrink-0 inline-flex items-center gap-1 rounded-md bg-[#111214] px-3.5 py-2 text-xs font-normal text-white cursor-pointer"
           >
             Inspect On-Chain <ArrowUpRight className="h-3.5 w-3.5" />
           </button>
@@ -300,15 +314,6 @@ export function ExplorePage({
         )}
       </div>
 
-      <div className="flex justify-center pt-2">
-        <button
-          type="button"
-          onClick={onLaunchNew}
-          className="inline-flex items-center gap-2 rounded-full bg-[#111214] px-7 py-3.5 text-sm font-semibold text-[#F5F4F0] transition-transform duration-200 hover:scale-[1.03] active:scale-95 cursor-pointer"
-        >
-          Launch Your Token <ArrowUpRight className="h-4 w-4" />
-        </button>
-      </div>
-    </div>
+    </section>
   );
 }

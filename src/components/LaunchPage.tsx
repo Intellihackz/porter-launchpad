@@ -120,15 +120,13 @@ export function LaunchPage({ cluster, onTokenLaunched }: LaunchPageProps) {
 
   return (
     <div className="relative z-10 mx-auto w-full max-w-5xl space-y-6">
-      <div className="text-center space-y-2">
-        <h1
-          data-intro
-          className="font-display text-[clamp(2.2rem,5.5vw,4.2rem)] font-extrabold text-[var(--ink)] tracking-tight leading-[0.96]"
-        >
-          Launch with Porter
+      <div className="page-intro">
+        <h1 data-intro className="font-display">
+          Launch a token
         </h1>
-        <p data-intro className="mx-auto max-w-xl text-sm text-[var(--muted)]">
-          Building toward a quantum-safe future. Launch on Solana today.
+        <p data-intro>
+          Set the token, then sign with your Solana wallet. Post-quantum signing is in
+          development and is not used on this form.
         </p>
       </div>
 

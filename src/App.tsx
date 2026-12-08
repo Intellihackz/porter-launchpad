@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { useWalletModal } from '@solana/wallet-adapter-react-ui';
-import { ArrowUpRight } from 'lucide-react';
 import { DocsPage } from './components/DocsPage';
 import { ExplorePage } from './components/ExplorePage';
 import { LaunchPage } from './components/LaunchPage';
+import { PrivacyPage } from './components/PrivacyPage';
+import { ProductBand } from './components/ProductBand';
+import { SiteFooter } from './components/SiteFooter';
+import { TermsPage } from './components/TermsPage';
 import { TokenPage } from './components/TokenPage';
 import { getAllTokens, type LaunchToken } from './data/tokens';
 import { initSmoothScroll, runPageChoreography } from './engine/motion';
@@ -15,12 +18,16 @@ type Route =
   | { page: 'explore' }
   | { page: 'launch' }
   | { page: 'docs' }
+  | { page: 'terms' }
+  | { page: 'privacy' }
   | { page: 'token'; tokenId: string };
 
 function parseRoute(pathname: string): Route {
   if (pathname.startsWith('/launch')) return { page: 'launch' };
   if (pathname.startsWith('/explore')) return { page: 'explore' };
   if (pathname.startsWith('/docs')) return { page: 'docs' };
+  if (pathname.startsWith('/terms')) return { page: 'terms' };
+  if (pathname.startsWith('/privacy')) return { page: 'privacy' };
   if (pathname.startsWith('/token/')) {
     const id = pathname.replace('/token/', '').trim();
     return id ? { page: 'token', tokenId: id } : { page: 'explore' };
@@ -35,6 +42,7 @@ interface AppProps {
 export function App({ cluster }: AppProps) {
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.pathname));
   const [tokens, setTokens] = useState<LaunchToken[]>(() => getAllTokens());
+  const [scrollToExplore, setScrollToExplore] = useState(false);
   const { publicKey, connected, disconnect } = useWallet();
   const { setVisible } = useWalletModal();
   const mainRef = useRef<HTMLElement>(null);
@@ -52,9 +60,13 @@ export function App({ cluster }: AppProps) {
           ? '/explore'
           : next.page === 'docs'
             ? '/docs'
-            : next.page === 'token'
-              ? `/token/${next.tokenId}`
-              : '/';
+            : next.page === 'terms'
+              ? '/terms'
+              : next.page === 'privacy'
+                ? '/privacy'
+                : next.page === 'token'
+                  ? `/token/${next.tokenId}`
+                  : '/';
     if (window.location.pathname !== targetPath) {
       window.history.pushState({}, '', targetPath);
     }
@@ -75,6 +87,31 @@ export function App({ cluster }: AppProps) {
     const revert = runPageChoreography(mainRef.current);
     return revert;
   }, [route.page]);
+
+  useEffect(() => {
+    if (!scrollToExplore || route.page !== 'landing') return;
+
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById('explore-launches')?.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      });
+      setScrollToExplore(false);
+    });
+
+    return () => window.cancelAnimationFrame(frame);
+  }, [route.page, scrollToExplore]);
+
+  const handleExploreNavigation = () => {
+    if (route.page === 'landing') {
+      document.getElementById('explore-launches')?.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      });
+      return;
+    }
+
+    setScrollToExplore(true);
+    navigate({ page: 'landing' });
+  };
 
   const handleConnectClick = () => {
     if (connected) {
@@ -110,44 +147,35 @@ export function App({ cluster }: AppProps) {
   })();
 
   return (
-    <div className="min-h-screen flex flex-col bg-dot-canvas text-[var(--ink)]">
+    <div className="porter-vercel min-h-screen flex flex-col bg-dot-canvas text-[var(--ink)]">
       <a className="skip-link" href="#main">
         Skip to content
       </a>
 
-      {/* Berry-inspired Floating Pill Navbar */}
-      <header className="sticky top-0 z-40 pt-3 px-4">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
+      <header className="site-header sticky top-0 z-40 px-4">
+        <div className="site-header__inner mx-auto flex max-w-7xl items-center justify-between gap-4">
           <button
             type="button"
             onClick={() => navigate({ page: 'landing' })}
-            className="flex items-center gap-3 py-2 transition-opacity duration-200 hover:opacity-80 cursor-pointer"
+            className="site-brand flex items-center gap-2 py-2 transition-opacity duration-200 hover:opacity-80 cursor-pointer"
           >
-            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <rect x="2" y="2" width="20" height="20" rx="5" fill="#F5B700" />
-              <path
-                d="M7 16L12 7L17 16"
-                stroke="#0D0E10"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 2 23 22H1L12 2Z" fill="#000000" />
             </svg>
-            <span className="font-display text-2xl font-bold tracking-tight text-[var(--ink)]">
+            <span className="font-display text-base font-medium tracking-tight text-[var(--ink)]">
               Porter
             </span>
           </button>
 
           <nav
             aria-label="Primary"
-            className="flex items-center gap-0 sm:gap-2 rounded-2xl border border-black/10 bg-black/[0.045] p-2 pl-3 sm:pl-5 backdrop-blur-md shadow-sm"
+            className="site-nav flex items-center gap-4 sm:gap-6"
           >
             <button
               type="button"
-              onClick={() => navigate({ page: 'explore' })}
-              className={`draw-link px-2.5 sm:px-3 py-2 text-sm font-medium cursor-pointer ${
-                route.page === 'explore' || route.page === 'token' ? 'text-black' : 'text-black/70'
-              }`}
+              onClick={handleExploreNavigation}
+              className={`draw-link px-1 py-2 text-sm font-normal cursor-pointer ${route.page === 'explore' || route.page === 'token' ? 'text-black' : 'text-black/70'
+                }`}
             >
               Explore
             </button>
@@ -155,32 +183,24 @@ export function App({ cluster }: AppProps) {
             <button
               type="button"
               onClick={() => navigate({ page: 'docs' })}
-              className={`draw-link px-2.5 sm:px-3 py-2 text-sm font-medium cursor-pointer ${
-                route.page === 'docs' ? 'text-black' : 'text-black/70'
-              }`}
+              className={`draw-link px-1 py-2 text-sm font-normal cursor-pointer ${route.page === 'docs' ? 'text-black' : 'text-black/70'
+                }`}
+              aria-current={route.page === 'docs' ? 'page' : undefined}
             >
               Docs
             </button>
 
-            <div className="ml-1">
-              {showConnectBtn ? (
-                <button
-                  type="button"
-                  onClick={handleConnectClick}
-                  title={connected ? 'Click to disconnect Solana wallet' : 'Connect Solana wallet'}
-                  className="rounded-xl bg-[#111214] px-4 sm:px-5 py-2.5 text-sm font-semibold text-[#F5F4F0] transition-transform duration-200 hover:scale-[1.03] active:scale-95 cursor-pointer font-mono"
-                >
-                  {shortAddress ?? 'CONNECT'}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => navigate({ page: 'launch' })}
-                  className="rounded-xl bg-[#111214] px-4 sm:px-5 py-2.5 text-sm font-semibold text-[#F5F4F0] transition-transform duration-200 hover:scale-[1.03] active:scale-95 cursor-pointer"
-                >
-                  LAUNCH
-                </button>
-              )}
+            <div className="ml-0 sm:ml-1">
+
+              <button
+                type="button"
+                onClick={handleConnectClick}
+                title={connected ? 'Click to disconnect Solana wallet' : 'Connect Solana wallet'}
+                className="site-nav__action rounded-md bg-[#111214] px-3 py-2 text-sm font-normal text-[#F5F4F0] transition-transform duration-200 hover:scale-[1.02] active:scale-95 cursor-pointer font-mono"
+              >
+                {shortAddress ?? 'CONNECT'}
+              </button>
+
             </div>
           </nav>
         </div>
@@ -190,33 +210,11 @@ export function App({ cluster }: AppProps) {
         id="main"
         ref={mainRef}
         tabIndex={-1}
-        className={`relative flex-1 flex justify-center overflow-hidden px-4 ${
-          route.page === 'landing'
-            ? 'items-center py-8'
+        className={`relative flex-1 flex justify-center overflow-x-clip px-4 ${route.page === 'landing'
+            ? 'items-stretch'
             : 'items-start pt-4 sm:pt-6 pb-10'
-        }`}
+          }`}
       >
-        {/* Top-left halftone lattice artwork */}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 260 220"
-          className="pointer-events-none absolute -left-8 top-0 w-56 sm:w-80 opacity-85"
-        >
-          <defs>
-            <pattern id="pq-dots" width="6" height="6" patternUnits="userSpaceOnUse">
-              <circle cx="2" cy="2" r="1.4" fill="#D97706" />
-            </pattern>
-            <pattern id="pq-dots-muted" width="6" height="6" patternUnits="userSpaceOnUse">
-              <circle cx="2" cy="2" r="1.1" fill="#111214" fillOpacity="0.22" />
-            </pattern>
-          </defs>
-          <path d="M0 10 Q90 35 160 110" stroke="rgba(17,18,20,0.22)" strokeWidth="2" fill="none" />
-          <path d="M25 0 Q70 70 60 140" stroke="rgba(17,18,20,0.16)" strokeWidth="1.5" fill="none" />
-          <circle cx="52" cy="96" r="38" fill="url(#pq-dots)" />
-          <circle cx="132" cy="138" r="32" fill="url(#pq-dots)" />
-          <ellipse cx="145" cy="54" rx="46" ry="18" transform="rotate(-18 145 54)" fill="url(#pq-dots-muted)" />
-        </svg>
-
         {route.page === 'launch' ? (
           <LaunchPage
             cluster={cluster}
@@ -237,7 +235,24 @@ export function App({ cluster }: AppProps) {
             onInspectMint={(mintAddr) => navigate({ page: 'token', tokenId: mintAddr })}
           />
         ) : route.page === 'docs' ? (
-          <DocsPage onLaunch={() => navigate({ page: 'launch' })} />
+          <DocsPage
+            onLaunch={() => navigate({ page: 'launch' })}
+            onExplore={() => navigate({ page: 'explore' })}
+            onTerms={() => navigate({ page: 'terms' })}
+            onPrivacy={() => navigate({ page: 'privacy' })}
+          />
+        ) : route.page === 'terms' ? (
+          <TermsPage
+            onDocs={() => navigate({ page: 'docs' })}
+            onPrivacy={() => navigate({ page: 'privacy' })}
+            onLaunch={() => navigate({ page: 'launch' })}
+          />
+        ) : route.page === 'privacy' ? (
+          <PrivacyPage
+            onDocs={() => navigate({ page: 'docs' })}
+            onTerms={() => navigate({ page: 'terms' })}
+            onLaunch={() => navigate({ page: 'launch' })}
+          />
         ) : route.page === 'token' && activeToken ? (
           <TokenPage
             token={activeToken}
@@ -246,51 +261,72 @@ export function App({ cluster }: AppProps) {
             onBackToExplore={() => navigate({ page: 'explore' })}
           />
         ) : (
-          <div className="relative z-10 mx-auto max-w-6xl text-center space-y-8">
-            <h1
-              data-intro
-              className="font-display text-[clamp(2.4rem,7.8vw,7rem)] font-extrabold text-[var(--ink)] tracking-tight leading-[0.95]"
-            >
-              <span className="block sm:whitespace-nowrap">
-                Building a quantum-safe
-              </span>
-              <span className="block sm:whitespace-nowrap">way to launch</span>
-            </h1>
-
-            <p
-              data-intro
-              className="mx-auto max-w-xl text-base sm:text-xl leading-relaxed text-[var(--muted)]"
-            >
-              Post-quantum signing is in development. Launch and trade tokens on Solana today.
-            </p>
-
-            <div data-intro className="pt-2 flex justify-center">
-              <button
-                type="button"
-                onClick={() => navigate({ page: 'launch' })}
-                className="group inline-flex items-center gap-3 rounded-full bg-[#111214] px-9 py-4 text-base font-semibold text-[#F5F4F0] shadow-lg shadow-black/15 transition-transform duration-200 hover:scale-[1.03] active:scale-95 cursor-pointer"
-              >
-                <ArrowUpRight className="h-5 w-5" />
-                <span className="roll">
-                  <span>Launch a Token</span>
-                  <span aria-hidden="true">Launch a Token</span>
-                </span>
-              </button>
-            </div>
-
-            <div
-              data-intro
-              className="pt-3 flex flex-wrap items-center justify-center gap-6 font-mono text-xs sm:text-sm tracking-wider text-black/50"
-            >
-              <span>ML-DSA-65 IN DEVELOPMENT</span>
-              <span>•</span>
-              <span>FIPS 204 ROADMAP</span>
-              <span>•</span>
-              <span>YOUR WALLET SIGNS</span>
-            </div>
+          <div className="home-page w-full">
+            <section className="home-hero mx-auto" aria-labelledby="home-title">
+              <div className="home-hero__statement">
+                <h1
+                  id="home-title"
+                  data-intro
+                  className="home-hero__title font-display text-[clamp(2.4rem,7.8vw,7rem)] font-normal text-[var(--ink)] tracking-tight leading-none"
+                >
+                  Building a
+                  <span>quantum-safe</span>
+                  way to launch
+                </h1>
+                <p
+                  data-intro
+                  className="home-hero__summary text-base leading-relaxed text-[var(--muted)]"
+                >
+                  Post-quantum signing is in development. Launch and trade tokens on Solana today.
+                </p>
+              </div>
+              <div className="home-hero__mark" aria-hidden="true">
+                <svg viewBox="0 0 180 180" focusable="false">
+                  <path d="M90 10 174 164H6L90 10Z" fill="#000000" />
+                </svg>
+              </div>
+              <div className="home-hero__facts" data-intro>
+                <p className="home-hero__eyebrow">SOLANA TOKEN LAUNCHPAD</p>
+                <div className="home-hero__fact">
+                  <span className="home-hero__label">AVAILABLE NOW</span>
+                  <p>Launch and trade tokens on Solana.</p>
+                </div>
+                <div className="home-hero__fact">
+                  <span className="home-hero__label">IN DEVELOPMENT</span>
+                  <p>ML-DSA-65, based on NIST FIPS 204.</p>
+                </div>
+                <div className="home-hero__fact">
+                  <span className="home-hero__label">CURRENT SIGNING</span>
+                  <p>Your Solana wallet signs each transaction.</p>
+                </div>
+              </div>
+            </section>
+            <ExplorePage
+              tokens={tokens}
+              cluster={cluster}
+              onLaunchNew={() => navigate({ page: 'launch' })}
+              onSelectToken={(token) => navigate({ page: 'token', tokenId: token.id })}
+              onInspectMint={(mintAddr) => navigate({ page: 'token', tokenId: mintAddr })}
+              embedded
+            />
+            <ProductBand
+              onDocs={() => navigate({ page: 'docs' })}
+              onLaunch={() => navigate({ page: 'launch' })}
+            />
           </div>
         )}
       </main>
+
+      <SiteFooter
+        current={route.page}
+        onNavigate={(page) => {
+          if (page === 'explore') {
+            handleExploreNavigation();
+            return;
+          }
+          navigate({ page });
+        }}
+      />
     </div>
   );
 }

@@ -1,0 +1,122 @@
+import { DocumentPage, type DocumentLink } from './DocumentPage';
+
+interface PrivacyPageProps {
+  onDocs: () => void;
+  onTerms: () => void;
+  onLaunch: () => void;
+}
+
+const UPDATED = '8 December 2026';
+
+export function PrivacyPage({ onDocs, onTerms, onLaunch }: PrivacyPageProps) {
+  const nav: DocumentLink[] = [
+    { label: 'Documentation', onClick: onDocs },
+    { label: 'Terms', onClick: onTerms },
+    { label: 'Launch a token', onClick: onLaunch },
+    { label: 'Privacy', current: true },
+  ];
+
+  return (
+    <DocumentPage
+      title="Privacy"
+      lede="Porter has no accounts. What leaves your browser is the data required to build a Solana transaction, look up a mint, or remember a launch on this device."
+      updated={UPDATED}
+      nav={nav}
+      sections={[
+        {
+          id: 'browser',
+          title: 'This browser',
+          body: (
+            <>
+              <p>
+                When you launch a token, Porter saves a local record so Launches can show it
+                again. That record can include the name, ticker, description, mint address,
+                transaction signature, creator address, links you typed, and an image preview.
+                It stays in local storage on this device. Clearing site data removes it. It does
+                not delete the token on Solana.
+              </p>
+              <p>
+                The wallet adapter may store its own connection preference in the browser. Porter
+                does not run a separate login.
+              </p>
+            </>
+          ),
+        },
+        {
+          id: 'wallet',
+          title: 'Your wallet',
+          body: (
+            <p>
+              Connecting a wallet shares the public address with this page. Porter uses it to
+              shorten the address in the header, request signatures, and look up launches tied to
+              that account. The private key never comes to Porter. The wallet vendor’s own
+              privacy policy covers the wallet software.
+            </p>
+          ),
+        },
+        {
+          id: 'chain',
+          title: 'Solana and the RPC',
+          body: (
+            <p>
+              Mint lookups, balances, and submitted transactions go through a Solana RPC
+              endpoint. That endpoint sees the addresses and requests your browser sends. Confirmed
+              transactions are public on Solana. Anyone can read them, with or without Porter.
+            </p>
+          ),
+        },
+        {
+          id: 'builder',
+          title: 'Transaction builder',
+          body: (
+            <p>
+              Create, buy, and sell actions are prepared by PumpPortal at pumpportal.fun. The
+              request includes your public key, the action, the mint, amounts, slippage, a
+              priority fee, and, for a launch, the name, ticker, and metadata URI. That service
+              returns an unsigned transaction. Your wallet still has to sign it.
+            </p>
+          ),
+        },
+        {
+          id: 'not-collected',
+          title: 'What this version does not collect',
+          body: (
+            <p>
+              Porter does not ask for a name, email, phone number, or seed phrase. This version
+              does not ship a Porter account system or a marketing tracker in the page. Third
+              parties listed above can still log what you send them.
+            </p>
+          ),
+        },
+        {
+          id: 'retention',
+          title: 'Retention',
+          body: (
+            <p>
+              Local launch records remain until you clear them. Porter does not operate a
+              customer database for this site. On-chain data stays on Solana under the network’s
+              rules, not under a deletion request to this website.
+            </p>
+          ),
+        },
+        {
+          id: 'related',
+          title: 'Related notes',
+          body: (
+            <p>
+              How the product behaves is in the{' '}
+              <button type="button" onClick={onDocs}>
+                documentation
+              </button>
+              . The limits on that use are in the{' '}
+              <button type="button" onClick={onTerms}>
+                terms
+              </button>
+              .
+            </p>
+          ),
+        },
+      ]}
+    />
+  );
+}

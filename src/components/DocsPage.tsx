@@ -1,60 +1,136 @@
-import { ArrowUpRight } from 'lucide-react';
-
-const SECTIONS = [
-  {
-    title: 'Create and trade',
-    body: 'Launch on Solana, then buy with SOL or sell tokens. Your wallet signs every transaction.',
-  },
-  {
-    title: 'A quantum-ready future',
-    body: 'ML-DSA signing is in development. Transactions today use standard Solana wallet signatures.',
-  },
-  {
-    title: 'Fees and market data',
-    body: 'A 0.5% service fee applies to trades, plus Solana fees. Live charts and curve stats are coming soon.',
-  },
-];
+import { DocumentPage, type DocumentLink } from './DocumentPage';
 
 interface DocsPageProps {
   onLaunch: () => void;
+  onExplore: () => void;
+  onTerms: () => void;
+  onPrivacy: () => void;
 }
 
-export function DocsPage({ onLaunch }: DocsPageProps) {
+const UPDATED = '8 December 2026';
+
+export function DocsPage({ onLaunch, onExplore, onTerms, onPrivacy }: DocsPageProps) {
+  const nav: DocumentLink[] = [
+    { label: 'Launches', onClick: onExplore },
+    { label: 'Launch a token', onClick: onLaunch },
+    { label: 'Terms', onClick: onTerms },
+    { label: 'Privacy', onClick: onPrivacy },
+  ];
+
   return (
-    <div className="relative z-10 mx-auto w-full max-w-4xl space-y-8">
-      <div className="text-center space-y-3">
-        <h1
-          data-intro
-          className="font-display text-[clamp(2.4rem,6vw,4.5rem)] font-extrabold text-[var(--ink)] tracking-tight leading-[0.96]"
-        >
-          The Porter approach
-        </h1>
-        <p data-intro className="mx-auto max-w-lg text-sm sm:text-base text-[var(--muted)]">
-          Solana today. Post-quantum next.
-        </p>
-      </div>
-
-      <div data-intro className="space-y-4">
-        {SECTIONS.map((section) => (
-          <section
-            key={section.title}
-            className="rounded-2xl border border-black/10 bg-[#ECEAE3]/85 p-6 backdrop-blur-md"
-          >
-            <h2 className="text-lg font-bold text-[var(--ink)]">{section.title}</h2>
-            <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">{section.body}</p>
-          </section>
-        ))}
-      </div>
-
-      <div className="flex justify-center pt-2">
-        <button
-          type="button"
-          onClick={onLaunch}
-          className="inline-flex items-center gap-2 rounded-full bg-[#111214] px-8 py-3.5 text-sm font-semibold text-[#F5F4F0] transition-transform duration-200 hover:scale-[1.03] active:scale-95 cursor-pointer"
-        >
-          Launch a token <ArrowUpRight className="h-4 w-4" />
-        </button>
-      </div>
-    </div>
+    <DocumentPage
+      title="Documentation"
+      lede="How Porter launches and trades tokens on Solana today, and what is still in development."
+      updated={UPDATED}
+      nav={nav}
+      sections={[
+        {
+          id: 'create',
+          title: 'Create a token',
+          body: (
+            <>
+              <p>
+                Connect a Solana wallet, then enter a name and ticker. A metadata JSON URI is
+                optional and must start with https://, ipfs://, or ar://. You can attach a first
+                buy in SOL, or leave it at zero.
+              </p>
+              <p>
+                Porter asks a transaction service to build an unsigned create transaction. Your
+                wallet signs it and Solana mainnet confirms it. The mint, name, and description
+                are saved in this browser so the token shows up under Launches.
+              </p>
+            </>
+          ),
+        },
+        {
+          id: 'trade',
+          title: 'Trade',
+          body: (
+            <>
+              <p>
+                Open a token and choose buy or sell. Buys are entered in SOL. Sells are entered in
+                tokens. Each trade is its own signature. Porter does not keep an order open after
+                you reject or confirm it.
+              </p>
+              <p>
+                The trade panel uses an automatic route, caps slippage at 10%, and attaches a
+                priority fee of 0.00005 SOL. It also lists a 0.5% service fee plus Solana network
+                fees. The market that fills the order can charge its own fee on top of that.
+              </p>
+            </>
+          ),
+        },
+        {
+          id: 'wallets',
+          title: 'Wallets',
+          body: (
+            <>
+              <p>
+                Phantom, Solflare, Backpack, and other Wallet Standard wallets can connect.
+                Porter reads the public address to build transactions and to label the account in
+                the header. It never asks for a seed phrase or a private key.
+              </p>
+              <p>
+                Connect and disconnect are available on Launches, the launch form, and token
+                pages. Disconnecting only ends the session in this tab. It does not move funds.
+              </p>
+            </>
+          ),
+        },
+        {
+          id: 'signing',
+          title: 'Signing',
+          body: (
+            <>
+              <p>
+                Transactions today are authorized by your Solana wallet. ML-DSA-65, the signature
+                scheme in NIST FIPS 204, is in development. It does not sign launches, trades, or
+                anything else on this site.
+              </p>
+              <p>
+                When a screen mentions post-quantum signing, it is describing that work. It is not
+                describing the signature on the transaction in front of you.
+              </p>
+            </>
+          ),
+        },
+        {
+          id: 'markets',
+          title: 'Launches and market data',
+          body: (
+            <>
+              <p>
+                Launches lists tokens saved in this browser. If a wallet is connected, Porter can
+                also look up Token-2022 mints it associates with that account. Paste any Solana
+                mint address to open it, including tokens that were not created here.
+              </p>
+              <p>
+                Token pages load mint details from the configured Solana RPC. The chart tries to
+                follow a live market feed. If that feed is unavailable, the page says so. Curve
+                statistics beyond that feed are not part of this version.
+              </p>
+            </>
+          ),
+        },
+        {
+          id: 'limits',
+          title: 'What this version does not do',
+          body: (
+            <p>
+              Porter does not custody SOL or tokens, run its own exchange, or replace the wallet
+              you already use. It does not provide investment, legal, or tax advice. Read the{' '}
+              <button type="button" onClick={onTerms}>
+                terms
+              </button>{' '}
+              and{' '}
+              <button type="button" onClick={onPrivacy}>
+                privacy
+              </button>{' '}
+              notes before you launch or trade.
+            </p>
+          ),
+        },
+      ]}
+    />
   );
 }
