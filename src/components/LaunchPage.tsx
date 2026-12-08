@@ -59,7 +59,7 @@ export function LaunchPage({ cluster, onTokenLaunched }: LaunchPageProps) {
     setErrorMsg(null);
 
     const uri = metadataUri.trim();
-    if (!/^(https?:\/\/|ipfs:\/\/|ar:\/\/)/i.test(uri)) {
+    if (uri && !/^(https?:\/\/|ipfs:\/\/|ar:\/\/)/i.test(uri)) {
       setErrorMsg('Enter a hosted metadata JSON URI (https://, ipfs://, or ar://).');
       return;
     }
@@ -253,25 +253,24 @@ export function LaunchPage({ cluster, onTokenLaunched }: LaunchPageProps) {
               />
             </div>
             <p className="mt-1.5 text-xs text-[var(--muted)]">
-              Image upload is a local preview only. Your hosted metadata JSON must contain a public image URL, description, and links.
+              Image upload is a local preview only. Add its public URL to your metadata JSON if you want it shown outside this browser.
             </p>
           </div>
 
           <div>
             <label htmlFor="metadata-uri" className="mb-1.5 block font-mono text-[11px] uppercase text-[var(--muted)]">
-              Metadata URI
+              Metadata URI (optional)
             </label>
             <input
               id="metadata-uri"
               type="text"
               value={metadataUri}
               onChange={(e) => setMetadataUri(e.target.value)}
-              placeholder="https://.../metadata.json"
-              required
+              placeholder="Optional — https://.../metadata.json"
               className="w-full rounded-xl border border-black/12 bg-[#F5F4F0] px-3.5 py-2.5 font-mono text-xs text-[var(--ink)] outline-none focus:border-[var(--accent)]"
             />
             <p className="mt-1.5 text-xs text-[var(--muted)]">
-              Paste the public JSON URI used by the token. Porter does not upload this file in static mode.
+              Leave blank to launch without public image, description, or social links. If provided, this must be a public JSON URI.
             </p>
           </div>
 
