@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { useWalletModal } from '@solana/wallet-adapter-react-ui';
-import { ShieldCheck } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { DocsPage } from './components/DocsPage';
 import { ExplorePage } from './components/ExplorePage';
 import { LaunchPage } from './components/LaunchPage';
 import { TokenPage } from './components/TokenPage';
 import { getAllTokens, type LaunchToken } from './data/tokens';
 import { initSmoothScroll, runPageChoreography } from './engine/motion';
+import { fetchRegistryTokens } from './lib/porterRegistry';
 import type { SolanaCluster } from './main';
 
 type Route =
@@ -30,12 +31,12 @@ function parseRoute(pathname: string): Route {
 
 interface AppProps {
   cluster: SolanaCluster;
-  onChangeCluster: (cluster: SolanaCluster) => void;
 }
 
-export function App({ cluster, onChangeCluster }: AppProps) {
+export function App({ cluster }: AppProps) {
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.pathname));
   const [tokens, setTokens] = useState<LaunchToken[]>(() => getAllTokens());
+  const [registryError, setRegistryError] = useState<string | null>(null);
   const { publicKey, connected, disconnect } = useWallet();
   const { setVisible } = useWalletModal();
   const mainRef = useRef<HTMLElement>(null);
@@ -73,6 +74,37 @@ export function App({ cluster, onChangeCluster }: AppProps) {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
+    fetchRegistryTokens()
+      .then((registryTokens) => {
+        if (cancelled) return;
+        setTokens((current) => {
+          const merged = new Map<string, LaunchToken>();
+          for (const token of registryTokens) merged.set(token.fullMint || token.id, token);
+          for (const token of current) {
+            const key = token.fullMint || token.id;
+            if (!merged.has(key)) merged.set(key, token);
+          }
+          return Array.from(merged.values());
+        });
+        setRegistryError(null);
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setRegistryError(
+            error instanceof Error
+              ? error.message
+              : 'The Porter launch registry could not be reached.',
+          );
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
     const revert = runPageChoreography(mainRef.current);
     return revert;
   }, [route.page]);
@@ -102,14 +134,10 @@ export function App({ cluster, onChangeCluster }: AppProps) {
       initials: 'SPL',
       accentBg: '#111214',
       accentFg: '#F5B700',
-      description: 'Fetched live from Solana Token-2022.',
+      description: 'Mint details are fetched from the selected Solana RPC.',
       age: 'on-chain',
-      scheme: 'ML-DSA-65',
-      raisedSol: 0,
-      targetSol: 85,
-      mcapUsd: 'On-Chain',
-      holders: 1,
-      status: 'bonding',
+      scheme: 'Solana token',
+      status: 'unknown',
       links: {},
     };
   })();
@@ -145,7 +173,7 @@ export function App({ cluster, onChangeCluster }: AppProps) {
 
           <nav
             aria-label="Primary"
-            className="flex items-center gap-1 sm:gap-2 rounded-2xl border border-black/10 bg-black/[0.045] p-2 pl-3 sm:pl-5 backdrop-blur-md shadow-sm"
+            className="flex items-center gap-0 sm:gap-2 rounded-2xl border border-black/10 bg-black/[0.045] p-2 pl-3 sm:pl-5 backdrop-blur-md shadow-sm"
           >
             <button
               type="button"
@@ -167,24 +195,26 @@ export function App({ cluster, onChangeCluster }: AppProps) {
               Docs
             </button>
 
-            {showConnectBtn ? (
-              <button
-                type="button"
-                onClick={handleConnectClick}
-                title={connected ? 'Click to disconnect wallet' : 'Connect Solana wallet'}
-                className="ml-1 rounded-xl bg-[#111214] px-4 sm:px-5 py-2.5 text-sm font-semibold text-[#F5F4F0] transition-transform duration-200 hover:scale-[1.03] active:scale-95 cursor-pointer font-mono"
-              >
-                {shortAddress ?? 'CONNECT'}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => navigate({ page: 'launch' })}
-                className="ml-1 rounded-xl bg-[#111214] px-4 sm:px-5 py-2.5 text-sm font-semibold text-[#F5F4F0] transition-transform duration-200 hover:scale-[1.03] active:scale-95 cursor-pointer"
-              >
-                LAUNCH
-              </button>
-            )}
+            <div className="ml-1">
+              {showConnectBtn ? (
+                <button
+                  type="button"
+                  onClick={handleConnectClick}
+                  title={connected ? 'Click to disconnect Solana wallet' : 'Connect Solana wallet'}
+                  className="rounded-xl bg-[#111214] px-4 sm:px-5 py-2.5 text-sm font-semibold text-[#F5F4F0] transition-transform duration-200 hover:scale-[1.03] active:scale-95 cursor-pointer font-mono"
+                >
+                  {shortAddress ?? 'CONNECT'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => navigate({ page: 'launch' })}
+                  className="rounded-xl bg-[#111214] px-4 sm:px-5 py-2.5 text-sm font-semibold text-[#F5F4F0] transition-transform duration-200 hover:scale-[1.03] active:scale-95 cursor-pointer"
+                >
+                  LAUNCH
+                </button>
+              )}
+            </div>
           </nav>
         </div>
       </header>
@@ -223,9 +253,11 @@ export function App({ cluster, onChangeCluster }: AppProps) {
         {route.page === 'launch' ? (
           <LaunchPage
             cluster={cluster}
-            onChangeCluster={onChangeCluster}
             onTokenLaunched={(token) => {
-              setTokens(getAllTokens());
+              setTokens((current) => [
+                token,
+                ...current.filter((item) => (item.fullMint || item.id) !== (token.fullMint || token.id)),
+              ]);
               navigate({ page: 'token', tokenId: token.id });
             }}
           />
@@ -233,7 +265,7 @@ export function App({ cluster, onChangeCluster }: AppProps) {
           <ExplorePage
             tokens={tokens}
             cluster={cluster}
-            onChangeCluster={onChangeCluster}
+            registryError={registryError}
             onLaunchNew={() => navigate({ page: 'launch' })}
             onSelectToken={(token) => navigate({ page: 'token', tokenId: token.id })}
             onInspectMint={(mintAddr) => navigate({ page: 'token', tokenId: mintAddr })}
@@ -243,9 +275,8 @@ export function App({ cluster, onChangeCluster }: AppProps) {
         ) : route.page === 'token' && activeToken ? (
           <TokenPage
             token={activeToken}
-            cluster={cluster}
             walletConnected={connected}
-            onConnect={() => setVisible(true)}
+            onConnect={handleConnectClick}
             onBackToExplore={() => navigate({ page: 'explore' })}
           />
         ) : (
@@ -255,18 +286,16 @@ export function App({ cluster, onChangeCluster }: AppProps) {
               className="font-display text-[clamp(2.4rem,7.8vw,7rem)] font-extrabold text-[var(--ink)] tracking-tight leading-[0.95]"
             >
               <span className="block sm:whitespace-nowrap">
-                A quantum-s<span className="halftone-letter">a</span>fe
+                Building a quantum-safe
               </span>
-              <span className="block sm:whitespace-nowrap">
-                w<span className="halftone-letter">a</span>y t<span className="halftone-letter">o</span> l<span className="halftone-letter">a</span>unch
-              </span>
+              <span className="block sm:whitespace-nowrap">way to launch</span>
             </h1>
 
             <p
               data-intro
               className="mx-auto max-w-xl text-base sm:text-xl leading-relaxed text-[var(--muted)]"
             >
-              Post-quantum fair launches secured by ML-DSA lattice signatures and deterministic bonding curves.
+              Post-quantum signing is in development. Launch and trade tokens on Solana today.
             </p>
 
             <div data-intro className="pt-2 flex justify-center">
@@ -275,7 +304,7 @@ export function App({ cluster, onChangeCluster }: AppProps) {
                 onClick={() => navigate({ page: 'launch' })}
                 className="group inline-flex items-center gap-3 rounded-full bg-[#111214] px-9 py-4 text-base font-semibold text-[#F5F4F0] shadow-lg shadow-black/15 transition-transform duration-200 hover:scale-[1.03] active:scale-95 cursor-pointer"
               >
-                <ShieldCheck className="h-5 w-5" />
+                <ArrowUpRight className="h-5 w-5" />
                 <span className="roll">
                   <span>Launch a Token</span>
                   <span aria-hidden="true">Launch a Token</span>
@@ -287,13 +316,11 @@ export function App({ cluster, onChangeCluster }: AppProps) {
               data-intro
               className="pt-3 flex flex-wrap items-center justify-center gap-6 font-mono text-xs sm:text-sm tracking-wider text-black/50"
             >
-              <span>ML-DSA-65</span>
+              <span>ML-DSA-65 IN DEVELOPMENT</span>
               <span>•</span>
-              <span>FIPS 204</span>
+              <span>FIPS 204 ROADMAP</span>
               <span>•</span>
-              <span>AUTO-LP</span>
-              <span>•</span>
-              <span>0% PRE-MINE</span>
+              <span>YOUR WALLET SIGNS</span>
             </div>
           </div>
         )}

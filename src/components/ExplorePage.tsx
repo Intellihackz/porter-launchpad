@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
-import { ArrowUpRight, Globe, RefreshCw, Search, Send, ShieldCheck } from 'lucide-react';
+import {
+  ArrowUpRight,
+  Globe,
+  MessageCircle,
+  RefreshCw,
+  Search,
+  Send,
+  ShieldCheck,
+} from 'lucide-react';
 import type { LaunchToken } from '../data/tokens';
 import { fetchWalletPorterLaunches, isValidSolanaAddress } from '../lib/solanaFetch';
 import type { SolanaCluster } from '../main';
@@ -8,7 +16,7 @@ import type { SolanaCluster } from '../main';
 interface ExplorePageProps {
   tokens: LaunchToken[];
   cluster: SolanaCluster;
-  onChangeCluster: (cluster: SolanaCluster) => void;
+  registryError: string | null;
   onLaunchNew: () => void;
   onSelectToken: (token: LaunchToken) => void;
   onInspectMint: (mintAddress: string) => void;
@@ -17,7 +25,7 @@ interface ExplorePageProps {
 export function ExplorePage({
   tokens,
   cluster,
-  onChangeCluster,
+  registryError,
   onLaunchNew,
   onSelectToken,
   onInspectMint,
@@ -50,23 +58,33 @@ export function ExplorePage({
     syncFromChain();
   }, [syncFromChain]);
 
-  // Merge on-chain wallet launches + local tokens + samples (deduped by fullMint/id)
+  // Prefer registry metadata when the same mint is also found in the connected wallet.
   const mergedTokens = (() => {
     const map = new Map<string, LaunchToken>();
-    for (const t of onChainTokens) map.set(t.fullMint || t.id, t);
     for (const t of tokens) {
+      const key = t.fullMint || t.id;
+      if (!map.has(key)) map.set(key, t);
+    }
+    for (const t of onChainTokens) {
       const key = t.fullMint || t.id;
       if (!map.has(key)) map.set(key, t);
     }
     return Array.from(map.values());
   })();
+  const mineCount = mergedTokens.filter(
+    (item) =>
+      item.creatorAddress === publicKey?.toBase58() ||
+      onChainTokens.some((token) => (token.fullMint || token.id) === (item.fullMint || item.id)),
+  ).length;
 
   const trimmedQuery = query.trim();
   const queryIsMint = isValidSolanaAddress(trimmedQuery);
 
   const filtered = mergedTokens.filter((item) => {
     if (filter === 'mine') {
-      const isMine = onChainTokens.some((c) => (c.fullMint || c.id) === (item.fullMint || item.id)) || Boolean(item.fullMint);
+      const isMine =
+        item.creatorAddress === publicKey?.toBase58() ||
+        onChainTokens.some((token) => (token.fullMint || token.id) === (item.fullMint || item.id));
       if (!isMine) return false;
     } else if (filter !== 'all' && item.status !== filter) {
       return false;
@@ -92,11 +110,20 @@ export function ExplorePage({
           Expl<span className="halftone-letter">o</span>re l<span className="halftone-letter">a</span>unches
         </h1>
         <p data-intro className="mx-auto max-w-lg text-sm sm:text-base text-[var(--muted)]">
-          Live post-quantum Solana launches synced from on-chain Token-2022 metadata.
+          Browse Porter launches or inspect any Solana mint address.
         </p>
       </div>
 
-      {/* Filter, Cluster & Search Bar */}
+      {registryError && (
+        <div
+          role="status"
+          className="rounded-xl border border-amber-700/25 bg-amber-500/10 px-4 py-3 font-mono text-xs text-amber-950"
+        >
+          Porter’s shared registry is unavailable. Showing launches saved in this browser instead.
+        </div>
+      )}
+
+      {/* Filter and Search */}
       <div
         data-intro
         className="flex flex-col gap-3 rounded-2xl border border-black/10 bg-[#ECEAE3]/85 p-3 backdrop-blur-md"
@@ -114,31 +141,12 @@ export function ExplorePage({
                     : 'text-black/65 hover:text-black'
                 }`}
               >
-                {tab === 'mine' ? `my launches (${onChainTokens.length})` : tab}
+                {tab === 'mine' ? `my launches (${mineCount})` : tab}
               </button>
             ))}
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Cluster switch */}
-            <div className="flex items-center rounded-xl border border-black/10 bg-[#F5F4F0] p-0.5">
-              {(['devnet', 'mainnet-beta'] as const).map((net) => (
-                <button
-                  key={net}
-                  type="button"
-                  onClick={() => onChangeCluster(net)}
-                  className={`rounded-lg px-2.5 py-1.5 font-mono text-[10px] font-semibold uppercase cursor-pointer ${
-                    cluster === net
-                      ? 'bg-[#111214] text-[#F5F4F0]'
-                      : 'text-black/55 hover:text-black'
-                  }`}
-                >
-                  {net === 'mainnet-beta' ? 'mainnet' : 'devnet'}
-                </button>
-              ))}
-            </div>
-
-            {/* Sync button */}
             <button
               type="button"
               onClick={syncFromChain}
@@ -186,18 +194,17 @@ export function ExplorePage({
           <div className="md:col-span-2 rounded-2xl border border-dashed border-black/15 bg-[#ECEAE3]/60 p-12 text-center font-mono text-xs text-[var(--muted)] space-y-4">
             <div className="text-sm font-semibold text-[var(--ink)]">
               {publicKey
-                ? `No Token-2022 launches found on ${cluster} yet.`
+                ? 'No Token-2022 tokens found in this wallet on mainnet yet.'
                 : 'No launches loaded yet.'}
             </div>
             <p className="max-w-md mx-auto leading-relaxed">
               {publicKey
-                ? 'Deploy your first post-quantum SPL Token-2022 on /launch or paste any Solana mint address above to inspect it on-chain.'
+                ? 'Launch a token or paste a Solana mint address to inspect it.'
                 : 'Connect your Solana wallet to sync your on-chain launches, paste a mint address above, or deploy a new token.'}
             </p>
           </div>
         ) : (
           filtered.map((item) => {
-            const pct = Math.min(100, Math.round((item.raisedSol / item.targetSol) * 100));
             return (
               <button
                 key={item.fullMint || item.id}
@@ -212,8 +219,8 @@ export function ExplorePage({
                         className="h-12 w-12 shrink-0 rounded-xl flex items-center justify-center font-mono text-xs font-bold shadow-sm overflow-hidden"
                         style={{ backgroundColor: item.accentBg, color: item.accentFg }}
                       >
-                        {item.imageDataUrl ? (
-                          <img src={item.imageDataUrl} alt="" className="h-full w-full object-cover" />
+                        {item.imageUrl || item.imageDataUrl ? (
+                          <img src={item.imageUrl || item.imageDataUrl} alt="" className="h-full w-full object-cover" />
                         ) : (
                           item.initials
                         )}
@@ -240,7 +247,9 @@ export function ExplorePage({
                       className={`shrink-0 rounded-lg px-2.5 py-1 font-mono text-[10px] font-semibold uppercase ${
                         item.status === 'graduated'
                           ? 'bg-emerald-600/15 text-emerald-800'
-                          : 'bg-[#111214] text-[#F5F4F0]'
+                          : item.status === 'unknown'
+                            ? 'bg-black/10 text-black/60'
+                            : 'bg-[#111214] text-[#F5F4F0]'
                       }`}
                     >
                       {item.status}
@@ -255,20 +264,10 @@ export function ExplorePage({
                 <div className="mt-5 w-full space-y-3.5">
                   <div className="space-y-1.5 rounded-xl border border-black/8 bg-[#F5F4F0] p-3">
                     <div className="flex items-center justify-between font-mono text-xs">
-                      <span className="text-[var(--muted)]">
-                        <strong className="text-[var(--ink)]">{item.raisedSol.toFixed(1)}</strong> / {item.targetSol} SOL ({pct}%)
-                      </span>
+                      <span className="text-[var(--muted)]">Live curve data unavailable</span>
                       <span className="font-semibold text-[var(--ink)]">
-                        {item.mcapUsd}
+                        {item.mcapUsd || '—'}
                       </span>
-                    </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-black/10">
-                      <div
-                        className={`h-full transition-all ${
-                          item.status === 'graduated' ? 'bg-emerald-600' : 'bg-[#0047FF]'
-                        }`}
-                        style={{ width: `${pct}%` }}
-                      />
                     </div>
                   </div>
 
@@ -279,7 +278,7 @@ export function ExplorePage({
                         {item.scheme}
                       </span>
                       <span>•</span>
-                      <span>{item.holders} holders</span>
+                      <span>{item.holders ?? '—'} holders</span>
                     </div>
 
                     <div className="flex items-center gap-1.5">
@@ -296,6 +295,11 @@ export function ExplorePage({
                       {item.links.tg && (
                         <span className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-black/10 bg-[#F5F4F0] text-black/65">
                           <Send className="h-3 w-3" />
+                        </span>
+                      )}
+                      {item.links.discord && (
+                        <span className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-black/10 bg-[#F5F4F0] text-black/65">
+                          <MessageCircle className="h-3 w-3" />
                         </span>
                       )}
                     </div>

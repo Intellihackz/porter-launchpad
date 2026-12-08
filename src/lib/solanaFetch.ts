@@ -22,9 +22,6 @@ export interface OnChainTokenDetails {
   supplyFormatted: string;
   decimals: number;
   mintAuthority: string | null;
-  pqScheme: string;
-  protocol: string | null;
-  graduationSol: number;
   recentTxs: OnChainTx[];
 }
 
@@ -49,7 +46,6 @@ export async function fetchTokenDetails(
     connection.getSignaturesForAddress(mintPubkey, { limit: 8 }).catch(() => []),
   ]);
 
-  const extra = new Map<string, string>(metadata?.additionalMetadata ?? []);
   const divisor = BigInt(10 ** mintInfo.decimals);
   const wholeSupply = mintInfo.supply / divisor;
 
@@ -61,9 +57,6 @@ export async function fetchTokenDetails(
     supplyFormatted: wholeSupply.toLocaleString(),
     decimals: mintInfo.decimals,
     mintAuthority: mintInfo.mintAuthority ? mintInfo.mintAuthority.toBase58() : null,
-    pqScheme: extra.get('pq_scheme') || 'ML-DSA-65',
-    protocol: extra.get('protocol') ?? null,
-    graduationSol: Number(extra.get('graduation_sol')) || 85,
     recentTxs: sigs.map((s) => ({
       signature: s.signature,
       slot: s.slot,
@@ -105,39 +98,24 @@ export async function fetchWalletPorterLaunches(
         );
         if (!metadata) return null;
 
-        const extra = new Map<string, string>(metadata.additionalMetadata ?? []);
-        const protocol = extra.get('protocol');
-        // Prioritize Porter launches; still include any Token-2022 with metadata
-        const isPorter = protocol === 'porter/pq-v1';
-        if (!isPorter && !metadata.name) return null;
-
-        const rawScheme = extra.get('pq_scheme');
-        const scheme: LaunchToken['scheme'] =
-          rawScheme === 'SLH-DSA-128f' || rawScheme === 'Hybrid-Ed25519-MLDSA'
-            ? rawScheme
-            : 'ML-DSA-65';
+        if (!metadata.name) return null;
 
         const sym = metadata.symbol.replace(/^\$/, '').toUpperCase() || 'TKN';
         return {
           id: mintAddr,
           mint: `${mintAddr.slice(0, 6)}...${mintAddr.slice(-4)}`,
           fullMint: mintAddr,
+          creatorAddress: owner.toBase58(),
           cluster,
           name: metadata.name || 'Untitled',
           ticker: `$${sym}`,
           initials: sym.slice(0, 4),
           accentBg: '#111214',
           accentFg: '#F5B700',
-          description: isPorter
-            ? `On-chain Porter launch (${cluster}) secured with ${scheme}.`
-            : `On-chain SPL Token-2022 (${cluster}).`,
+          description: `On-chain Solana token (${cluster}).`,
           age: 'on-chain',
-          scheme,
-          raisedSol: 0,
-          targetSol: Number(extra.get('graduation_sol')) || 85,
-          mcapUsd: 'On-Chain',
-          holders: 1,
-          status: 'bonding',
+          scheme: 'Solana token',
+          status: 'unknown',
           links: metadata.uri && metadata.uri.startsWith('http') ? { web: metadata.uri } : {},
         };
       } catch {
