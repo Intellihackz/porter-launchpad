@@ -197,7 +197,7 @@ export function ExplorePage({
           <div className="md:col-span-2 rounded-2xl border border-dashed border-black/15 bg-[#ECEAE3]/60 p-12 text-center font-mono text-xs text-[var(--muted)] space-y-4">
             <div className="text-sm font-semibold text-[var(--ink)]">
               {publicKey
-                ? 'No Token-2022 tokens found in this wallet on mainnet yet.'
+                ? 'No tokens found'
                 : 'No launches loaded yet.'}
             </div>
             <p className="max-w-md mx-auto leading-relaxed">
