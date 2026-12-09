@@ -19,7 +19,7 @@ export function PrivacyPage({ onDocs, onTerms, onLaunch }: PrivacyPageProps) {
   return (
     <DocumentPage
       title="Privacy"
-      lede="Porter has no accounts. What leaves your browser is the data required to build a Solana transaction, look up a mint, or remember a launch on this device."
+      lede="Porter has no accounts. What leaves your browser is the data required to create token metadata, build a Solana transaction, look up a mint, or publish a confirmed launch."
       updated={UPDATED}
       nav={nav}
       sections={[
@@ -40,6 +40,21 @@ export function PrivacyPage({ onDocs, onTerms, onLaunch }: PrivacyPageProps) {
                 does not run a separate login.
               </p>
             </>
+          ),
+        },
+        {
+          id: 'registry',
+          title: 'Metadata and shared registry',
+          body: (
+            <p>
+              When you launch, the image and token details are sent to Porter’s metadata
+              endpoint. The endpoint uses a server-side Pinata credential to pin the image and
+              metadata JSON to IPFS; the resulting public metadata URI is included in the
+              Solana create transaction. After confirmation, the browser saves the mint,
+              transaction signature, creator address, metadata URI, and social links directly
+              to Neon’s public Data API. Registry entries are public to visitors of the site.
+              Pinata and Neon may log requests under their own policies.
+            </p>
           ),
         },
         {
@@ -105,9 +120,10 @@ export function PrivacyPage({ onDocs, onTerms, onLaunch }: PrivacyPageProps) {
           title: 'Retention',
           body: (
             <p>
-              Local launch records remain until you clear them. Porter does not operate a
-              customer database for this site. On-chain data stays on Solana under the network’s
-              rules, not under a deletion request to this website.
+              Local launch records remain until you clear them. Submitted launch records remain
+              in Porter’s registry unless removed by the site operator. IPFS metadata and
+              on-chain data are public and are not removed by clearing browser data or deleting
+              a registry entry.
             </p>
           ),
         },

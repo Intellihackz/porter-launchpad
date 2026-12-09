@@ -30,9 +30,10 @@ export function DocsPage({ onLaunch, onExplore, onTerms, onPrivacy }: DocsPagePr
           body: (
             <>
               <p>
-                Connect a Solana wallet, then enter a name and ticker. A metadata JSON URI is
-                optional and must start with https://, ipfs://, or ar://. You can attach a first
-                buy in SOL, or leave it at zero.
+                Connect a Solana wallet, then enter a name and ticker. Porter uploads the image
+                and metadata JSON to IPFS through its server-side Pinata integration and includes
+                the resulting public URI in the create transaction. You can attach a first buy in
+                SOL, or leave it at zero.
               </p>
               <p>
                 Porter asks a transaction service to build an unsigned create transaction. Your
@@ -107,8 +108,10 @@ export function DocsPage({ onLaunch, onExplore, onTerms, onPrivacy }: DocsPagePr
             <>
               <p>
                 Launches lists tokens saved in this browser. If a wallet is connected, Porter can
-                also look up Token-2022 mints it associates with that account. Paste any Solana
-                mint address to open it, including tokens that were not created here.
+                also load the shared Porter registry and look up Token-2022 mints it associates
+                with that account. Paste any Solana mint address to open it, including tokens that
+                were not created here. The browser writes launch records directly to Neon’s
+                public registry; verify a mint on-chain before relying on a registry entry.
               </p>
               <p>
                 Token pages load mint details from the configured Solana RPC. The chart tries to

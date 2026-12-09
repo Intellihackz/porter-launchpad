@@ -5,6 +5,7 @@ import { ArrowUpRight, ImagePlus, Loader2, Rocket, X } from 'lucide-react';
 import { saveLaunchedToken, type LaunchToken } from '../data/tokens';
 import { LaunchAttestationCard } from './LaunchAttestationCard';
 import type { PendingLaunchAttestation } from '../lib/pqAttestation';
+import { registerToken, uploadTokenMetadata, type RegistryTokenInput } from '../lib/porterApi';
 import { launchPumpToken } from '../lib/pumpPortal';
 import type { SolanaCluster } from '../main';
 
@@ -22,16 +23,19 @@ export function LaunchPage({ cluster, onTokenLaunched }: LaunchPageProps) {
   const [ticker, setTicker] = useState('');
   const [description, setDescription] = useState('');
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [imageFile, setImageFile] = useState<File | undefined>();
   const [website, setWebsite] = useState('');
   const [twitter, setTwitter] = useState('');
   const [telegram, setTelegram] = useState('');
   const [discord, setDiscord] = useState('');
-  const [metadataUri, setMetadataUri] = useState('');
   const [initialBuySol, setInitialBuySol] = useState('0');
   const [isDeploying, setIsDeploying] = useState(false);
+  const [isSavingRegistry, setIsSavingRegistry] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [attestationWarning, setAttestationWarning] = useState<string | null>(null);
   const [deployedToken, setDeployedToken] = useState<LaunchToken | null>(null);
+  const [pendingRegistry, setPendingRegistry] = useState<RegistryTokenInput | null>(null);
+  const [registrySaved, setRegistrySaved] = useState(false);
 
   const cleanTicker = ticker.trim().replace(/^\$/, '').toUpperCase();
   const explorerTxUrl = deployedToken?.txSignature
@@ -47,6 +51,7 @@ export function LaunchPage({ cluster, onTokenLaunched }: LaunchPageProps) {
       return;
     }
 
+    setImageFile(file);
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
@@ -61,12 +66,6 @@ export function LaunchPage({ cluster, onTokenLaunched }: LaunchPageProps) {
     e.preventDefault();
     setErrorMsg(null);
     setAttestationWarning(null);
-
-    const uri = metadataUri.trim();
-    if (uri && !/^(https?:\/\/|ipfs:\/\/|ar:\/\/)/i.test(uri)) {
-      setErrorMsg('Enter a hosted metadata JSON URI (https://, ipfs://, or ar://).');
-      return;
-    }
 
     const firstBuy = Number(initialBuySol);
     if (!Number.isFinite(firstBuy) || firstBuy < 0) {
@@ -89,6 +88,18 @@ export function LaunchPage({ cluster, onTokenLaunched }: LaunchPageProps) {
     let pqSigning: typeof import('../lib/pqAttestation') | null = null;
     const creatorAddress = wallet.publicKey.toBase58();
     try {
+      const metadata = await uploadTokenMetadata({
+        name: name.trim(),
+        symbol: cleanTicker,
+        description: description.trim(),
+        image: imageFile,
+        website: website.trim(),
+        twitter: twitter.trim(),
+        telegram: telegram.trim(),
+        discord: discord.trim(),
+      });
+      const uri = metadata.uri;
+
       pqSigning = await import('../lib/pqAttestation');
       pendingAttestation = await pqSigning.createLaunchAttestation({
         cluster,
@@ -119,7 +130,7 @@ export function LaunchPage({ cluster, onTokenLaunched }: LaunchPageProps) {
         initials: cleanTicker.slice(0, 4),
         accentBg: '#111214',
         accentFg: '#F5B700',
-        imageDataUrl: imagePreview ?? undefined,
+        imageUrl: metadata.imageUrl,
         description: description.trim() || 'Launched with Porter on Solana.',
         age: 'just now',
         scheme: 'Porter',
@@ -145,6 +156,36 @@ export function LaunchPage({ cluster, onTokenLaunched }: LaunchPageProps) {
 
       saveLaunchedToken(newToken);
       setDeployedToken(newToken);
+      const registryRecord: RegistryTokenInput = {
+        mintAddress: result.mintAddress,
+        txSignature: result.signature,
+        creatorAddress,
+        name: name.trim(),
+        symbol: cleanTicker,
+        description: description.trim(),
+        metadataUri: uri,
+        imageUrl: metadata.imageUrl,
+        website: website.trim(),
+        twitter: twitter.trim(),
+        telegram: telegram.trim(),
+        discord: discord.trim(),
+      };
+      setPendingRegistry(registryRecord);
+      setRegistrySaved(false);
+      setIsSavingRegistry(true);
+      try {
+        await registerToken(registryRecord);
+        setPendingRegistry(null);
+        setRegistrySaved(true);
+      } catch (err) {
+        setErrorMsg(
+          `Token created, but the shared registry save failed: ${
+            err instanceof Error ? err.message : 'Unknown registry error.'
+          }`,
+        );
+      } finally {
+        setIsSavingRegistry(false);
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Transaction failed or was rejected.');
     } finally {
@@ -183,7 +224,10 @@ export function LaunchPage({ cluster, onTokenLaunched }: LaunchPageProps) {
                     <button
                       type="button"
                       aria-label="Remove image"
-                      onClick={() => setImagePreview(null)}
+                      onClick={() => {
+                        setImagePreview(null);
+                        setImageFile(undefined);
+                      }}
                       className="absolute right-1 top-1 rounded-full bg-black/75 p-1 text-white hover:bg-black"
                     >
                       <X className="h-3 w-3" />
@@ -287,24 +331,13 @@ export function LaunchPage({ cluster, onTokenLaunched }: LaunchPageProps) {
               />
             </div>
             <p className="mt-1.5 text-xs text-[var(--muted)]">
-              Image upload is a local preview only. Add its public URL to your metadata JSON if you want it shown outside this browser.
+              Image and metadata are uploaded to IPFS when you launch. Use HTTPS links for socials.
             </p>
           </div>
 
           <div>
-            <label htmlFor="metadata-uri" className="mb-1.5 block font-mono text-[11px] uppercase text-[var(--muted)]">
-              Metadata URI (optional)
-            </label>
-            <input
-              id="metadata-uri"
-              type="text"
-              value={metadataUri}
-              onChange={(e) => setMetadataUri(e.target.value)}
-              placeholder="Optional — https://.../metadata.json"
-              className="w-full rounded-xl border border-black/12 bg-[#F5F4F0] px-3.5 py-2.5 font-mono text-xs text-[var(--ink)] outline-none focus:border-[var(--accent)]"
-            />
-            <p className="mt-1.5 text-xs text-[var(--muted)]">
-              Leave blank to launch without public image, description, or social links. If provided, this must be a public JSON URI.
+            <p className="rounded-xl border border-black/10 bg-[#F5F4F0] px-3.5 py-3 text-xs leading-relaxed text-[var(--muted)]">
+              Porter creates and pins your token metadata to IPFS, then includes its public URI in the launch transaction.
             </p>
           </div>
 
@@ -332,7 +365,7 @@ export function LaunchPage({ cluster, onTokenLaunched }: LaunchPageProps) {
 
           <button
             type="submit"
-            disabled={isDeploying}
+            disabled={isDeploying || isSavingRegistry}
             className="w-full group inline-flex items-center justify-center gap-2.5 rounded-full bg-[#111214] px-7 py-4 text-sm font-semibold text-[#F5F4F0] shadow-lg shadow-black/15 transition-transform duration-200 hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60 cursor-pointer"
           >
             {isDeploying ? (
@@ -397,7 +430,33 @@ export function LaunchPage({ cluster, onTokenLaunched }: LaunchPageProps) {
             <div className="rounded-xl border border-emerald-600/30 bg-emerald-500/10 p-3.5 font-mono text-xs space-y-2">
               <div className="font-semibold text-emerald-800">Token created and confirmed</div>
               <div className="break-all text-black/75">{deployedToken.fullMint}</div>
-              <div className="text-emerald-800">Saved in this browser only.</div>
+              <div className="text-emerald-800">
+                {registrySaved ? 'Published to the shared registry.' : 'Saved in this browser.'}
+              </div>
+              {pendingRegistry && (
+                <button
+                  type="button"
+                  disabled={isSavingRegistry}
+                  onClick={async () => {
+                    setIsSavingRegistry(true);
+                    setErrorMsg(null);
+                    try {
+                      await registerToken(pendingRegistry);
+                      setPendingRegistry(null);
+                      setRegistrySaved(true);
+                    } catch (err) {
+                      setErrorMsg(
+                        err instanceof Error ? err.message : 'Could not save the token to the registry.',
+                      );
+                    } finally {
+                      setIsSavingRegistry(false);
+                    }
+                  }}
+                  className="text-left text-emerald-900 underline disabled:opacity-50"
+                >
+                  {isSavingRegistry ? 'Saving to registry…' : 'Retry shared registry save'}
+                </button>
+              )}
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <button
                   type="button"

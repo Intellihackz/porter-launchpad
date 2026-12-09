@@ -19,6 +19,7 @@ interface ExplorePageProps {
   onLaunchNew: () => void;
   onSelectToken: (token: LaunchToken) => void;
   onInspectMint: (mintAddress: string) => void;
+  registryError: string | null;
   embedded?: boolean;
 }
 
@@ -28,6 +29,7 @@ export function ExplorePage({
   onLaunchNew,
   onSelectToken,
   onInspectMint,
+  registryError,
   embedded = false,
 }: ExplorePageProps) {
   const { connection } = useConnection();
@@ -118,13 +120,19 @@ export function ExplorePage({
             </h1>
           )}
           <p data-intro>
-            Tokens saved in this browser, plus any Solana mint you paste.
+            Shared Porter launches, tokens saved in this browser, and any Solana mint you paste.
           </p>
         </div>
         <button type="button" onClick={onLaunchNew} className="market-head__action">
           Launch a token
         </button>
       </div>
+
+      {registryError && (
+        <p role="status" className="rounded-xl border border-amber-600/20 bg-amber-500/10 px-4 py-3 text-xs text-amber-950">
+          Shared registry unavailable: {registryError}
+        </p>
+      )}
 
       {/* Filter and Search */}
       <div

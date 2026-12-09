@@ -11,6 +11,7 @@ import { TermsPage } from './components/TermsPage';
 import { TokenPage } from './components/TokenPage';
 import { getAllTokens, type LaunchToken } from './data/tokens';
 import { initSmoothScroll, runPageChoreography } from './engine/motion';
+import { fetchRegistryTokens } from './lib/porterApi';
 import type { SolanaCluster } from './main';
 
 type Route =
@@ -42,6 +43,7 @@ interface AppProps {
 export function App({ cluster }: AppProps) {
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.pathname));
   const [tokens, setTokens] = useState<LaunchToken[]>(() => getAllTokens());
+  const [registryError, setRegistryError] = useState<string | null>(null);
   const [scrollToExplore, setScrollToExplore] = useState(false);
   const { publicKey, connected, disconnect } = useWallet();
   const { setVisible } = useWalletModal();
@@ -72,6 +74,34 @@ export function App({ cluster }: AppProps) {
     return () => {
       window.removeEventListener('popstate', onPopState);
       cleanupScroll();
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetchRegistryTokens()
+      .then((registryTokens) => {
+        if (!active) return;
+        setTokens((current) => {
+          const merged = new Map(
+            registryTokens.map((token) => [token.fullMint || token.id, token]),
+          );
+          for (const token of current) {
+            const key = token.fullMint || token.id;
+            merged.set(key, { ...merged.get(key), ...token });
+          }
+          return Array.from(merged.values());
+        });
+        setRegistryError(null);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setRegistryError(
+          error instanceof Error ? error.message : 'Could not load the shared token registry.',
+        );
+      });
+    return () => {
+      active = false;
     };
   }, []);
 
@@ -111,6 +141,14 @@ export function App({ cluster }: AppProps) {
     } else {
       setVisible(true);
     }
+  };
+
+  const handleSelectToken = (token: LaunchToken) => {
+    setTokens((current) => [
+      token,
+      ...current.filter((item) => (item.fullMint || item.id) !== (token.fullMint || token.id)),
+    ]);
+    navigate({ page: 'token', tokenId: token.id });
   };
 
   const showConnectBtn =
@@ -222,8 +260,9 @@ export function App({ cluster }: AppProps) {
           <ExplorePage
             tokens={tokens}
             cluster={cluster}
+            registryError={registryError}
             onLaunchNew={() => navigate({ page: 'launch' })}
-            onSelectToken={(token) => navigate({ page: 'token', tokenId: token.id })}
+            onSelectToken={handleSelectToken}
             onInspectMint={(mintAddr) => navigate({ page: 'token', tokenId: mintAddr })}
           />
         ) : route.page === 'docs' ? (
@@ -294,8 +333,9 @@ export function App({ cluster }: AppProps) {
             <ExplorePage
               tokens={tokens}
               cluster={cluster}
+              registryError={registryError}
               onLaunchNew={() => navigate({ page: 'launch' })}
-              onSelectToken={(token) => navigate({ page: 'token', tokenId: token.id })}
+              onSelectToken={handleSelectToken}
               onInspectMint={(mintAddr) => navigate({ page: 'token', tokenId: mintAddr })}
               embedded
             />

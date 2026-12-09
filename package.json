@@ -11,7 +11,7 @@
     "test:pq": "node --test scripts/pq-attestation.test.mjs"
   },
   "dependencies": {
-    "@neondatabase/serverless": "^1.2.2",
+    "@neon/neon-js": "^0.10.2",
     "@noble/curves": "^2.5.0",
     "@noble/post-quantum": "^0.8.0",
     "@solana/spl-token": "^0.4.15",
@@ -28,6 +28,7 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",
+    "@types/node": "^26.6.11",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.4",
