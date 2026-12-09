@@ -5,23 +5,23 @@ interface ProductBandProps {
 
 const STEPS = [
   {
-    title: 'Create',
-    body: 'Name, ticker, and an optional metadata URI. Add a first buy in SOL or leave it at zero. Your wallet signs the create transaction.',
+    title: 'Authorize',
+    body: 'Your wallet binds a temporary ML-DSA-65 key to the launch intent. That post-quantum key signs the intent and links it to your address.',
   },
   {
-    title: 'Find it',
-    body: 'The mint is saved in this browser and listed under Launches. Paste any other Solana mint to open it.',
+    title: 'Attest',
+    body: 'After confirmation, ML-DSA-65 signs a receipt linking the launch intent to its token mint and Solana transaction. Download the receipt as proof.',
   },
   {
     title: 'Trade',
-    body: 'Buy with SOL or sell the token. Each trade is a separate signature, with slippage, a priority fee, and network fees shown before you sign.',
+    body: 'Buy with SOL or sell the token, with slippage, priority fee, and network fees shown before each trade.',
   },
 ];
 
 const STATUS = [
   { label: 'Available now', value: 'Launch and trade on Solana mainnet' },
-  { label: 'PQ attestation', value: 'ML-DSA-65 launch intents and receipts' },
-  { label: 'On-chain signing', value: 'Your Solana wallet signs each transaction' },
+  { label: 'Post-quantum signing', value: 'ML-DSA-65, NIST FIPS 204' },
+  { label: 'Launch record', value: 'Wallet-bound intent, signed receipt' },
 ];
 
 export function ProductBand({ onDocs, onLaunch }: ProductBandProps) {
@@ -29,11 +29,12 @@ export function ProductBand({ onDocs, onLaunch }: ProductBandProps) {
     <section className="product-sheet" aria-labelledby="product-sheet-title">
       <div className="product-sheet__intro" data-reveal>
         <h2 id="product-sheet-title" className="font-display">
-          Post-quantum launch attestations for Solana.
+          Post-quantum cryptography for Solana token launches.
         </h2>
         <p>
-          Porter generates a temporary ML-DSA-65 key for each launch intent and receipt. Your
-          wallet binds that key to your address and separately authorizes the on-chain transaction.
+          Porter pairs token creation and trading with ML-DSA-65, the signature standard in NIST
+          FIPS 204, to create a cryptographically signed record of what was launched and who
+          authorized it.
         </p>
       </div>
 

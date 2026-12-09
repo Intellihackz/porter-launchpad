@@ -5,16 +5,14 @@ interface DocsPageProps {
   onExplore: () => void;
   onTerms: () => void;
   onPrivacy: () => void;
-  onVerify: () => void;
 }
 
 const UPDATED = '8 December 2026';
 
-export function DocsPage({ onLaunch, onExplore, onTerms, onPrivacy, onVerify }: DocsPageProps) {
+export function DocsPage({ onLaunch, onExplore, onTerms, onPrivacy }: DocsPageProps) {
   const nav: DocumentLink[] = [
     { label: 'Launches', onClick: onExplore },
     { label: 'Launch a token', onClick: onLaunch },
-    { label: 'Verify a launch receipt', onClick: onVerify },
     { label: 'Terms', onClick: onTerms },
     { label: 'Privacy', onClick: onPrivacy },
   ];
@@ -22,7 +20,7 @@ export function DocsPage({ onLaunch, onExplore, onTerms, onPrivacy, onVerify }: 
   return (
     <DocumentPage
       title="Documentation"
-      lede="How Porter launches and trades tokens on Solana today, and what is still in development."
+      lede="How Porter pairs Solana token launches with wallet-bound ML-DSA-65 launch attestations."
       updated={UPDATED}
       nav={nav}
       sections={[
@@ -94,10 +92,10 @@ export function DocsPage({ onLaunch, onExplore, onTerms, onPrivacy, onVerify }: 
                 binding the key to your address, and it still authorizes the on-chain transaction.
               </p>
               <p>
-                The receipt is an off-chain attestation. It does not make Solana transactions
-                natively post-quantum, enforce the intent on-chain, or post-quantum-sign trades.
-                The browser-based JavaScript cryptography implementation has not received an
-                independent security audit and does not claim constant-time execution.
+                The receipt links the signed intent to the token mint and confirmed transaction.
+                ML-DSA-65 is used for launch attestations, not trades. The browser-based JavaScript
+                cryptography implementation has not received an independent security audit and
+                does not claim constant-time execution.
               </p>
             </>
           ),

@@ -71,10 +71,9 @@ export function TermsPage({ onDocs, onPrivacy, onLaunch }: TermsPageProps) {
               Launch intents and downloadable launch receipts are signed with ML-DSA-65 (NIST
               FIPS 204) in your browser. The temporary private key is not stored. Your Solana
               wallet signs a key-binding message and still signs each on-chain transaction.
-              Receipts are off-chain attestations; trades are not post-quantum signed, and Solana
-              does not verify these receipts on-chain. The JavaScript cryptography implementation
-              has not received an independent security audit and does not claim constant-time
-              execution.
+              ML-DSA-65 is used for launch attestations, not trades. The JavaScript cryptography
+              implementation has not received an independent security audit and does not claim
+              constant-time execution.
             </p>
           ),
         },

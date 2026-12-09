@@ -9,7 +9,6 @@ import { ProductBand } from './components/ProductBand';
 import { SiteFooter } from './components/SiteFooter';
 import { TermsPage } from './components/TermsPage';
 import { TokenPage } from './components/TokenPage';
-import { VerifyReceiptPage } from './components/VerifyReceiptPage';
 import { getAllTokens, type LaunchToken } from './data/tokens';
 import { initSmoothScroll, runPageChoreography } from './engine/motion';
 import type { SolanaCluster } from './main';
@@ -21,7 +20,6 @@ type Route =
   | { page: 'docs' }
   | { page: 'terms' }
   | { page: 'privacy' }
-  | { page: 'verify' }
   | { page: 'token'; tokenId: string };
 
 function parseRoute(pathname: string): Route {
@@ -30,7 +28,6 @@ function parseRoute(pathname: string): Route {
   if (pathname.startsWith('/docs')) return { page: 'docs' };
   if (pathname.startsWith('/terms')) return { page: 'terms' };
   if (pathname.startsWith('/privacy')) return { page: 'privacy' };
-  if (pathname.startsWith('/verify')) return { page: 'verify' };
   if (pathname.startsWith('/token/')) {
     const id = pathname.replace('/token/', '').trim();
     return id ? { page: 'token', tokenId: id } : { page: 'explore' };
@@ -177,16 +174,6 @@ export function App({ cluster }: AppProps) {
 
             <button
               type="button"
-              onClick={() => navigate({ page: 'verify' })}
-              className={`draw-link px-1 py-2 text-sm font-normal cursor-pointer ${route.page === 'verify' ? 'text-black' : 'text-black/70'
-                }`}
-              aria-current={route.page === 'verify' ? 'page' : undefined}
-            >
-              Verify
-            </button>
-
-            <button
-              type="button"
               onClick={() => navigate({ page: 'docs' })}
               className={`draw-link px-1 py-2 text-sm font-normal cursor-pointer ${route.page === 'docs' ? 'text-black' : 'text-black/70'
                 }`}
@@ -245,7 +232,6 @@ export function App({ cluster }: AppProps) {
             onExplore={() => navigate({ page: 'explore' })}
             onTerms={() => navigate({ page: 'terms' })}
             onPrivacy={() => navigate({ page: 'privacy' })}
-            onVerify={() => navigate({ page: 'verify' })}
           />
         ) : route.page === 'terms' ? (
           <TermsPage
@@ -259,8 +245,6 @@ export function App({ cluster }: AppProps) {
             onTerms={() => navigate({ page: 'terms' })}
             onLaunch={() => navigate({ page: 'launch' })}
           />
-        ) : route.page === 'verify' ? (
-          <VerifyReceiptPage />
         ) : route.page === 'token' && activeToken ? (
           <TokenPage
             token={activeToken}
@@ -277,16 +261,17 @@ export function App({ cluster }: AppProps) {
                   data-intro
                   className="home-hero__title font-display text-[clamp(2.4rem,7.8vw,7rem)] font-normal text-[var(--ink)] tracking-tight leading-none"
                 >
-                  Post-quantum
-                  <span>launch attestations</span>
-                  for Solana
+                  Porter brings post-quantum
+                  <span>cryptography to Solana</span>
+                  token launches.
                 </h1>
                 <p
                   data-intro
                   className="home-hero__summary text-base leading-relaxed text-[var(--muted)]"
                 >
-                  Porter signs launch intents and receipts with ML-DSA-65. Your Solana wallet
-                  continues to authorize the on-chain transaction.
+                  It pairs token creation and trading with ML-DSA-65, the NIST FIPS 204 signature
+                  standard, to create a cryptographically signed record of what launched and who
+                  authorized it.
                 </p>
               </div>
               <div className="home-hero__mark" aria-hidden="true">
@@ -301,12 +286,8 @@ export function App({ cluster }: AppProps) {
                   <p>Launch and trade tokens on Solana.</p>
                 </div>
                 <div className="home-hero__fact">
-                  <span className="home-hero__label">PQ ATTESTATION</span>
-                  <p>ML-DSA-65 signs the launch intent and receipt.</p>
-                </div>
-                <div className="home-hero__fact">
-                  <span className="home-hero__label">ON-CHAIN SIGNING</span>
-                  <p>Your Solana wallet signs each transaction.</p>
+                  <span className="home-hero__label">POST-QUANTUM SIGNATURE</span>
+                  <p>ML-DSA-65, standardized in NIST FIPS 204.</p>
                 </div>
               </div>
             </section>

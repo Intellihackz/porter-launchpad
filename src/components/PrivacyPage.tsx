@@ -61,8 +61,8 @@ export function PrivacyPage({ onDocs, onTerms, onLaunch }: PrivacyPageProps) {
             <p>
               Porter generates a temporary ML-DSA-65 key in the browser for each launch. Its
               private key is cleared after the receipt is created and is not stored. The receipt is
-              saved with the local launch record or downloaded by you. The receipt-verification
-              page checks a selected file on your device; it does not upload the file.
+              saved with the local launch record or downloaded by you. The receipt is created and
+              stored on this device; Porter does not upload it to a receipt-verification service.
             </p>
           ),
         },

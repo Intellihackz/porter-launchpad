@@ -92,8 +92,8 @@ export function LaunchAttestationCard({
         </button>
       </div>
       <p className="mt-3 text-xs leading-relaxed text-[var(--muted)]">
-        ML-DSA-65 signs the launch intent and receipt. Your Solana wallet separately signs the
-        on-chain transaction; this receipt is not an on-chain post-quantum signature.
+        ML-DSA-65 signs the launch intent and a receipt linking it to the token mint and confirmed
+        transaction.
       </p>
     </section>
   );

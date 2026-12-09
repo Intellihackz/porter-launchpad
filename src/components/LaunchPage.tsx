@@ -160,9 +160,9 @@ export function LaunchPage({ cluster, onTokenLaunched }: LaunchPageProps) {
           Launch a token
         </h1>
         <p data-intro>
-          ML-DSA-65 signs a launch intent and downloadable receipt. Your Solana wallet separately
-          signs the on-chain transaction. Expect one wallet message signature and one transaction
-          signature.
+          Porter brings post-quantum cryptography to Solana token launches. Your wallet binds a
+          temporary ML-DSA-65 key to the launch intent; that key signs the intent and a receipt
+          linking it to the confirmed token.
         </p>
       </div>
 
@@ -384,7 +384,7 @@ export function LaunchPage({ cluster, onTokenLaunched }: LaunchPageProps) {
               </div>
               <p className="mt-2 text-xs leading-relaxed text-[var(--muted)]">
                 A temporary ML-DSA-65 key signs this launch intent and its confirmed receipt. Your
-                wallet binds the key to your address and still signs the Solana transaction.
+                wallet binds the key to your address.
               </p>
             </div>
 
@@ -433,7 +433,7 @@ export function LaunchPage({ cluster, onTokenLaunched }: LaunchPageProps) {
           ) : (
             <div className="flex items-center justify-between pt-1 font-mono text-[11px] text-[var(--muted)]">
               <span>SOLANA MAINNET</span>
-              <span>WALLET APPROVAL</span>
+              <span>ML-DSA-65 ATTESTATION</span>
             </div>
           )}
         </div>

@@ -269,7 +269,7 @@ export function TokenPage({
               {isPorterToken ? 'PORTER MARKET' : 'TOKEN MARKET'}
             </div>
             <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[var(--muted)]">
-              Buy with SOL or sell your tokens. Review and sign every transaction in your wallet.
+              Buy with SOL or sell your tokens with live market activity and on-chain mint details.
             </p>
             <p className="mt-2 text-xs text-[var(--muted)]">
               Market data is fetched live and may not be available for every mint.

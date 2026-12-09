@@ -114,18 +114,18 @@ const html = `<!doctype html>
     </div>
     <div style="flex:1;display:grid;grid-template-columns:minmax(0,1fr) 220px;align-items:center;gap:48px;margin-top:36px;">
       <div>
-        <p class="eyebrow" style="padding-bottom:12px;border-bottom:1px solid #ebebeb;margin-bottom:22px;">Solana token launchpad</p>
+        <p class="eyebrow" style="padding-bottom:12px;border-bottom:1px solid #ebebeb;margin-bottom:22px;">ML-DSA-65 · NIST FIPS 204</p>
         <h1 class="title" style="font-size:68px;">
-          <span>ML-DSA-65</span>
-          <span>launch receipts</span>
-          <span>for Solana</span>
+          <span>Post-quantum</span>
+          <span>cryptography for</span>
+          <span>Solana launches</span>
         </h1>
       </div>
       <svg class="mark" width="220" height="200" viewBox="0 0 22 20">${triangle(0, 0, 22)}</svg>
     </div>
     <div class="facts" style="padding-top:16px;border-top:1px solid #ebebeb;margin-top:28px;">
       <div><p class="label">Available now</p><p>Launch and trade on Solana.</p></div>
-      <div><p class="label">PQ attestation</p><p>Wallet-bound ML-DSA-65 launch receipts.</p></div>
+      <div><p class="label">PQ launch attestation</p><p>Wallet-bound intent and signed receipt.</p></div>
     </div>
   </section>
 
@@ -135,12 +135,12 @@ const html = `<!doctype html>
       <span style="font-size:20px;">Porter</span>
     </div>
     <div style="position:absolute;left:56px;top:118px;width:980px;">
-      <p class="eyebrow" style="margin-bottom:18px;">Solana token launchpad</p>
+      <p class="eyebrow" style="margin-bottom:18px;">ML-DSA-65 · NIST FIPS 204</p>
       <h1 class="title" style="font-size:72px;">
-        <span>ML-DSA-65 launch receipts</span>
-        <span>for Solana</span>
+        <span>Post-quantum cryptography</span>
+        <span>for Solana token launches</span>
       </h1>
-      <p class="summary" style="margin-top:22px;font-size:20px;">Wallet-bound launch intents and receipts. Your Solana wallet signs on-chain transactions.</p>
+      <p class="summary" style="margin-top:22px;font-size:20px;">A cryptographically signed record of what launched and who authorized it.</p>
     </div>
     <svg class="mark" width="210" height="191" viewBox="0 0 22 20" style="position:absolute;right:80px;top:150px;">${triangle(0, 0, 22)}</svg>
   </section>
@@ -150,15 +150,15 @@ const html = `<!doctype html>
       <svg class="mark" width="28" height="26" viewBox="0 0 22 20">${triangle(0, 0, 22)}</svg>
       <span style="font-size:28px;">Porter</span>
     </div>
-    <p class="eyebrow" style="position:absolute;left:80px;top:168px;">Solana token launchpad</p>
+    <p class="eyebrow" style="position:absolute;left:80px;top:168px;">ML-DSA-65 · NIST FIPS 204</p>
     <h1 class="title" style="position:absolute;left:80px;top:230px;font-size:108px;width:900px;">
-      <span>ML-DSA-65</span>
-      <span>launch receipts</span>
-      <span>for Solana</span>
+      <span>Post-quantum</span>
+      <span>token launches</span>
+      <span>on Solana</span>
     </h1>
     <div style="position:absolute;left:80px;top:640px;max-width:720px;">
-      <p class="summary" style="font-size:28px;">Wallet-bound launch intents and downloadable receipts.</p>
-      <p class="summary" style="margin-top:8px;font-size:28px;">Solana wallets authorize on-chain transactions.</p>
+      <p class="summary" style="font-size:28px;">ML-DSA-65 signed records of what launched and who authorized it.</p>
+      <p class="summary" style="margin-top:8px;font-size:28px;">Wallet-bound launch intents and receipts.</p>
     </div>
     <svg class="mark" width="360" height="328" viewBox="0 0 22 20" style="position:absolute;right:88px;bottom:88px;">${triangle(0, 0, 22)}</svg>
   </section>
@@ -214,8 +214,8 @@ const html = `<!doctype html>
     </div>
     <div class="art" style="padding:28px 32px;display:flex;flex-direction:column;justify-content:space-between;">
       <p class="label">Voice</p>
-      <h2 class="title" style="font-size:42px;max-width:12ch;">Post-quantum launch receipts for Solana</h2>
-      <p class="summary" style="font-size:15px;">ML-DSA-65 signs launch attestations; wallets sign on-chain transactions.</p>
+      <h2 class="title" style="font-size:42px;max-width:12ch;">Post-quantum cryptography for Solana token launches</h2>
+      <p class="summary" style="font-size:15px;">ML-DSA-65 signs wallet-bound launch intents and receipts.</p>
     </div>
   </section>
 </body>
