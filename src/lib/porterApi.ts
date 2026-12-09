@@ -1,4 +1,4 @@
-import { createClient } from '@neon/neon-js';
+import { createClient, defaultDeriveNeonUrls } from '@neon/neon-js';
 import type { LaunchToken } from '../data/tokens';
 
 export interface TokenMetadataInput {
@@ -39,11 +39,34 @@ interface RegistryRow {
 let registryClient: ReturnType<typeof createClient> | undefined;
 
 function getRegistryClient() {
-  const databaseUrl = import.meta.env.VITE_NEON_DATABASE_URL;
-  if (!databaseUrl) {
-    throw new Error('VITE_NEON_DATABASE_URL is not configured for the browser.');
+  const authUrl = import.meta.env.VITE_NEON_AUTH_URL;
+  if (!authUrl) {
+    throw new Error('VITE_NEON_AUTH_URL is missing. Check the Neon integration variables in Vercel.');
   }
-  registryClient ??= createClient(databaseUrl, { auth: { allowAnonymous: true } });
+  let baseUrl: URL;
+  try {
+    baseUrl = new URL(authUrl);
+  } catch {
+    throw new Error('VITE_NEON_AUTH_URL is not a valid HTTPS URL.');
+  }
+  if (
+    baseUrl.protocol !== 'https:' ||
+    baseUrl.username ||
+    baseUrl.password ||
+    baseUrl.search ||
+    baseUrl.hash ||
+    !baseUrl.hostname.includes('.neonauth.') ||
+    !baseUrl.pathname.endsWith('/auth')
+  ) {
+    throw new Error('VITE_NEON_AUTH_URL must be the public Neon Auth HTTPS URL from the Vercel integration.');
+  }
+  baseUrl.hostname = baseUrl.hostname.replace('.neonauth.', '.');
+  baseUrl.pathname = baseUrl.pathname.slice(0, -'/auth'.length) || '/';
+  const dataApiUrl = defaultDeriveNeonUrls(baseUrl.toString()).dataApi;
+  registryClient ??= createClient({
+    auth: { url: authUrl, allowAnonymous: true },
+    dataApi: { url: dataApiUrl },
+  });
   return registryClient;
 }
 
