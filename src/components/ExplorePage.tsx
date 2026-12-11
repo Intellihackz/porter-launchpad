@@ -1,21 +1,18 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useConnection, useWallet } from '@solana/wallet-adapter-react';
+import { useState } from 'react';
+import { useWallet } from '@solana/wallet-adapter-react';
 import {
   ArrowUpRight,
   Globe,
   MessageCircle,
-  RefreshCw,
   Search,
   Send,
   ShieldCheck,
 } from 'lucide-react';
 import type { LaunchToken } from '../data/tokens';
-import { fetchWalletPorterLaunches, isValidSolanaAddress } from '../lib/solanaFetch';
-import type { SolanaCluster } from '../main';
+import { isValidSolanaAddress } from '../lib/solanaFetch';
 
 interface ExplorePageProps {
   tokens: LaunchToken[];
-  cluster: SolanaCluster;
   onLaunchNew: () => void;
   onSelectToken: (token: LaunchToken) => void;
   onInspectMint: (mintAddress: string) => void;
@@ -25,70 +22,31 @@ interface ExplorePageProps {
 
 export function ExplorePage({
   tokens,
-  cluster,
   onLaunchNew,
   onSelectToken,
   onInspectMint,
   registryError,
   embedded = false,
 }: ExplorePageProps) {
-  const { connection } = useConnection();
   const { publicKey } = useWallet();
 
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<'all' | 'bonding' | 'graduated' | 'mine'>('all');
-  const [onChainTokens, setOnChainTokens] = useState<LaunchToken[]>([]);
-  const [isSyncing, setIsSyncing] = useState(false);
+  const [filter, setFilter] = useState<'all' | 'mine'>('all');
 
-  const syncFromChain = useCallback(async () => {
-    if (!publicKey) {
-      setOnChainTokens([]);
-      return;
-    }
-    setIsSyncing(true);
-    try {
-      const fetched = await fetchWalletPorterLaunches(connection, publicKey, cluster);
-      setOnChainTokens(fetched);
-    } catch {
-      // Keep existing state on transient RPC failure
-    } finally {
-      setIsSyncing(false);
-    }
-  }, [connection, publicKey, cluster]);
-
-  useEffect(() => {
-    syncFromChain();
-  }, [syncFromChain]);
-
-  // Prefer locally saved launch metadata when a wallet scan finds the same mint.
-  const mergedTokens = (() => {
-    const map = new Map<string, LaunchToken>();
-    for (const t of tokens) {
-      const key = t.fullMint || t.id;
-      if (!map.has(key)) map.set(key, t);
-    }
-    for (const t of onChainTokens) {
-      const key = t.fullMint || t.id;
-      if (!map.has(key)) map.set(key, t);
-    }
-    return Array.from(map.values());
-  })();
-  const mineCount = mergedTokens.filter(
-    (item) =>
-      item.creatorAddress === publicKey?.toBase58() ||
-      onChainTokens.some((token) => (token.fullMint || token.id) === (item.fullMint || item.id)),
-  ).length;
+  const porterTokens = tokens.filter((item) => item.scheme === 'Porter');
+  const walletAddress = publicKey?.toBase58();
+  const mineCount = walletAddress
+    ? porterTokens.filter((item) => item.creatorAddress === walletAddress).length
+    : 0;
 
   const trimmedQuery = query.trim();
   const queryIsMint = isValidSolanaAddress(trimmedQuery);
 
-  const filtered = mergedTokens.filter((item) => {
-    if (filter === 'mine') {
-      const isMine =
-        item.creatorAddress === publicKey?.toBase58() ||
-        onChainTokens.some((token) => (token.fullMint || token.id) === (item.fullMint || item.id));
-      if (!isMine) return false;
-    } else if (filter !== 'all' && item.status !== filter) {
+  const filtered = porterTokens.filter((item) => {
+    if (
+      filter === 'mine' &&
+      (!walletAddress || item.creatorAddress !== walletAddress)
+    ) {
       return false;
     }
 
@@ -120,7 +78,8 @@ export function ExplorePage({
             </h1>
           )}
           <p data-intro>
-            Shared Porter launches, tokens saved in this browser, and any Solana mint you paste.
+            Porter launches from the shared registry and this browser. Paste any Solana mint to
+            inspect it.
           </p>
         </div>
         <button type="button" onClick={onLaunchNew} className="market-head__action">
@@ -141,7 +100,7 @@ export function ExplorePage({
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-1.5">
-            {(['all', 'mine', 'bonding', 'graduated'] as const).map((tab) => (
+            {(['all', 'mine'] as const).map((tab) => (
               <button
                 key={tab}
                 type="button"
@@ -155,19 +114,6 @@ export function ExplorePage({
                 {tab === 'mine' ? `my launches (${mineCount})` : tab}
               </button>
             ))}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={syncFromChain}
-              disabled={!publicKey || isSyncing}
-              title={publicKey ? 'Sync your Token-2022 launches from Solana RPC' : 'Connect wallet to sync your launches'}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-black/10 bg-[#F5F4F0] px-3 py-2 font-mono text-[11px] font-medium text-black/75 hover:text-black disabled:opacity-50 cursor-pointer"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-              <span className="hidden sm:inline">{isSyncing ? 'Syncing' : 'Sync'}</span>
-            </button>
           </div>
         </div>
 
@@ -205,13 +151,13 @@ export function ExplorePage({
           <div className="md:col-span-2 rounded-2xl border border-dashed border-black/15 bg-[#ECEAE3]/60 p-12 text-center font-mono text-xs text-[var(--muted)] space-y-4">
             <div className="text-sm font-semibold text-[var(--ink)]">
               {publicKey
-                ? 'No tokens found'
-                : 'No launches loaded yet.'}
+                ? 'No Porter launches found'
+                : 'No Porter launches yet.'}
             </div>
             <p className="max-w-md mx-auto leading-relaxed">
               {publicKey
-                ? 'Launch a token or paste a Solana mint address to inspect it.'
-                : 'Connect your Solana wallet to sync your on-chain launches, paste a mint address above, or deploy a new token.'}
+                ? 'Launch a token through Porter or paste a Solana mint address to inspect it.'
+                : 'Paste a Solana mint address to inspect it, or launch a token through Porter.'}
             </p>
           </div>
         ) : (
@@ -255,15 +201,9 @@ export function ExplorePage({
                     </div>
 
                     <span
-                      className={`shrink-0 rounded-lg px-2.5 py-1 font-mono text-[10px] font-semibold uppercase ${
-                        item.status === 'graduated'
-                          ? 'bg-emerald-600/15 text-emerald-800'
-                          : item.status === 'unknown'
-                            ? 'bg-black/10 text-black/60'
-                            : 'bg-[#111214] text-[#F5F4F0]'
-                      }`}
+                      className="shrink-0 rounded-lg bg-emerald-600/15 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase text-emerald-800"
                     >
-                      {item.status}
+                      Porter launch
                     </span>
                   </div>
 

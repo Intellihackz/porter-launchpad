@@ -259,7 +259,6 @@ export function App({ cluster }: AppProps) {
         ) : route.page === 'explore' ? (
           <ExplorePage
             tokens={tokens}
-            cluster={cluster}
             registryError={registryError}
             onLaunchNew={() => navigate({ page: 'launch' })}
             onSelectToken={handleSelectToken}
@@ -332,7 +331,6 @@ export function App({ cluster }: AppProps) {
             </section>
             <ExplorePage
               tokens={tokens}
-              cluster={cluster}
               registryError={registryError}
               onLaunchNew={() => navigate({ page: 'launch' })}
               onSelectToken={handleSelectToken}

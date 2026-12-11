@@ -304,6 +304,7 @@ html.motion [data-reveal] {
 }
 
 .home-hero__statement {
+  min-width: 0;
   max-width: 36rem;
 }
 
@@ -311,14 +312,14 @@ html.motion [data-reveal] {
   display: flex;
   flex-direction: column;
   margin: 0;
-  font-size: clamp(3.5rem, 5vw, 4rem);
+  font-size: clamp(3rem, 5vw, 4rem);
   letter-spacing: -0.06em;
   line-height: 1;
   text-wrap: balance;
 }
 
 .home-hero__title span {
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .home-hero__summary {
@@ -905,17 +906,11 @@ html.motion [data-reveal] {
   }
 
   .home-hero__title {
-    font-size: clamp(3.1rem, 13vw, 4rem);
+    font-size: clamp(2.5rem, 12vw, 3.25rem);
   }
 
   .home-hero__mark {
-    display: grid;
-    justify-items: start;
-    margin-top: -1rem;
-  }
-
-  .home-hero__mark svg {
-    width: 4rem;
+    display: none;
   }
 
   .home-hero__facts {

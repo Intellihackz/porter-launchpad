@@ -38,16 +38,15 @@ export function getAllTokens(): LaunchToken[] {
       }
     )[];
     return stored
-      .filter((token) => token.cluster === 'mainnet-beta')
+      .filter((token) => token.cluster === 'mainnet-beta' && token.scheme === 'Porter')
       .map((token): LaunchToken => {
-        const isPorterToken = token.scheme === 'Porter' || token.scheme === 'Pump.fun';
         return {
           ...token,
           cluster:
             token.cluster === 'mainnet-beta' ? token.cluster : undefined,
-          scheme: isPorterToken ? 'Porter' : 'Solana token',
+          scheme: 'Porter',
           status:
-            isPorterToken && (token.status === 'bonding' || token.status === 'graduated')
+            token.status === 'bonding' || token.status === 'graduated'
               ? token.status
               : 'unknown',
           mcapUsd: undefined,

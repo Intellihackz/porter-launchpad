@@ -4,8 +4,6 @@ import {
   getMint,
   getTokenMetadata,
 } from '@solana/spl-token';
-import type { LaunchToken } from '../data/tokens';
-import type { SolanaCluster } from '../main';
 
 export interface OnChainTx {
   signature: string;
@@ -64,64 +62,4 @@ export async function fetchTokenDetails(
       err: Boolean(s.err),
     })),
   };
-}
-
-export async function fetchWalletPorterLaunches(
-  connection: Connection,
-  owner: PublicKey,
-  cluster: SolanaCluster,
-): Promise<LaunchToken[]> {
-  const parsedAccounts = await connection.getParsedTokenAccountsByOwner(owner, {
-    programId: TOKEN_2022_PROGRAM_ID,
-  });
-
-  const mintAddresses = Array.from(
-    new Set(
-      parsedAccounts.value
-        .map((acc) => {
-          const parsed = acc.account.data.parsed as { info?: { mint?: string } } | undefined;
-          return parsed?.info?.mint;
-        })
-        .filter((m): m is string => Boolean(m)),
-    ),
-  ).slice(0, 15);
-
-  const results = await Promise.all(
-    mintAddresses.map(async (mintAddr): Promise<LaunchToken | null> => {
-      try {
-        const mintPubkey = new PublicKey(mintAddr);
-        const metadata = await getTokenMetadata(
-          connection,
-          mintPubkey,
-          'confirmed',
-          TOKEN_2022_PROGRAM_ID,
-        );
-        if (!metadata) return null;
-
-        if (!metadata.name) return null;
-
-        const sym = metadata.symbol.replace(/^\$/, '').toUpperCase() || 'TKN';
-        return {
-          id: mintAddr,
-          mint: `${mintAddr.slice(0, 6)}...${mintAddr.slice(-4)}`,
-          fullMint: mintAddr,
-          cluster,
-          name: metadata.name || 'Untitled',
-          ticker: `$${sym}`,
-          initials: sym.slice(0, 4),
-          accentBg: '#111214',
-          accentFg: '#F5B700',
-          description: `On-chain Solana token (${cluster}).`,
-          age: 'on-chain',
-          scheme: 'Solana token',
-          status: 'unknown',
-          links: metadata.uri && metadata.uri.startsWith('http') ? { web: metadata.uri } : {},
-        };
-      } catch {
-        return null;
-      }
-    }),
-  );
-
-  return results.filter((t): t is LaunchToken => t !== null);
 }
